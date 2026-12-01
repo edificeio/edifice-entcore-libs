@@ -44,12 +44,6 @@
             <version>${jackson.version}</version>
         </dependency>
 
-
-        <dependency>
-            <groupId>io.edifice</groupId>
-            <artifactId>edifice-quarkus-contract-utils</artifactId>
-            <version>1.0-SNAPSHOT</version>
-        </dependency>
         <dependency>
             <groupId>org.entcore</groupId>
             <artifactId>broker-api</artifactId>

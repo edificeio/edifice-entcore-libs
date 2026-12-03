@@ -89,6 +89,11 @@
             <scope>compile</scope>
         </dependency>
         <dependency>
+            <groupId>io.edifice</groupId>
+            <artifactId>application-vertx-client</artifactId>
+            <version>${edificeEventsVersion}</version>
+        </dependency>
+        <dependency>
             <groupId>org.entcore</groupId>
             <artifactId>broker-proxy</artifactId>
             <version>${project.version}</version>

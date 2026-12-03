@@ -37,10 +37,8 @@ import fr.wseduc.webutils.validation.JsonSchemaValidator;
 import io.vertx.core.*;
 import io.vertx.core.json.JsonArray;
 
-import org.entcore.broker.api.dto.applications.ApplicationStatusDTO;
-import org.entcore.broker.api.publisher.BrokerPublisherFactory;
-import org.entcore.broker.api.utils.AddressParameter;
-import org.entcore.broker.proxy.ApplicationStatusBrokerPublisher;
+import io.edifice.application.events.ApplicationNatsServicePublisher;
+import io.edifice.application.v1.ApplicationStatus;
 import org.entcore.common.cache.CacheFilter;
 import org.entcore.common.cache.CacheService;
 import org.entcore.common.controller.ConfController;
@@ -79,6 +77,7 @@ import static fr.wseduc.webutils.Utils.getOrElse;
 import static fr.wseduc.webutils.Utils.isNotEmpty;
 
 import java.io.File;
+import java.time.Instant;
 import java.util.*;
 
 public abstract class BaseServer extends Server {
@@ -91,21 +90,24 @@ public abstract class BaseServer extends Server {
 	private String schema;
 	private String contentSecurityPolicy;
 	private IAccessLogger accessLogger;
-	private ApplicationStatusBrokerPublisher statusPublisher;
+	private ApplicationNatsServicePublisher statusPublisher;
 	private String nodeName;
 
 	public static String getModuleName() {
 		return moduleName;
 	}
 
+	/**
+	 * Status published on application.{application}.start|stop, timestamped now (sent as an ISO-8601 string).
+	 */
+	static ApplicationStatus applicationStatus(final String application, final String nodeId) {
+		return new ApplicationStatus(application, null, Instant.now(), nodeId);
+	}
+
 	@Override
 	public void start(final Promise<Void> startPromise) throws Exception {
         moduleName = getClass().getSimpleName();
-        this.statusPublisher = BrokerPublisherFactory.create(
-                ApplicationStatusBrokerPublisher.class,
-                vertx,
-                new AddressParameter("application", moduleName.toLowerCase())
-        );
+        this.statusPublisher = new ApplicationNatsServicePublisher(vertx);
         if (resourceProvider == null) {
             setResourceProvider(new ResourceProviderFilter());
         }
@@ -146,7 +148,7 @@ public abstract class BaseServer extends Server {
 				// Wait for broker module to be deployed
 				final long brokerDelay = config.getLong("broker-start-delay", 60_000L); // 60 sec
 				vertx.setTimer(brokerDelay, time -> {
-					statusPublisher.notifyStarted(ApplicationStatusDTO.withBasicInfo(moduleName, nodeName));
+					statusPublisher.notifyStarted(applicationStatus(moduleName, nodeName), moduleName.toLowerCase());
 					log.info("Sent started status to broker for application " + moduleName);
 				});
 			} else {
@@ -234,7 +236,7 @@ public abstract class BaseServer extends Server {
 	public void stop(final Promise<Void> promise) throws Exception {
 		super.stop(promise);
 		// notify stopped on broker
-		statusPublisher.notifyStopped(ApplicationStatusDTO.withBasicInfo(moduleName, nodeName));
+		statusPublisher.notifyStopped(applicationStatus(moduleName, nodeName), moduleName.toLowerCase());
 	}
 
   protected void initFilters(final Map<String, Object> baseServerMap) {

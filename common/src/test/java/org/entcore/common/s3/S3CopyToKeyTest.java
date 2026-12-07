@@ -38,6 +38,7 @@ public class S3CopyToKeyTest {
 
 	private static Vertx vertx;
 	private static S3Storage storage;
+	private static S3Storage flatStorage;
 	/** Reads objects back by their raw key, which {@link S3Storage} never exposes. */
 	private static S3Client rawClient;
 
@@ -47,6 +48,7 @@ public class S3CopyToKeyTest {
 		vertx = Vertx.vertx();
 		final URI uri = new URI("http://" + localstack.getHost() + ":" + localstack.getMappedPort(S3_PORT));
 		storage = new S3Storage(vertx, uri, "test", "test", "us-east-1", BUCKET, "", false, 10000, 100, 10000L, 4);
+		flatStorage = new S3Storage(vertx, uri, "test", "test", "us-east-1", BUCKET, "", false, 10000, 100, 10000L, 4, true);
 		rawClient = new S3Client(vertx, uri, "test", "test", "us-east-1", BUCKET, "");
 	}
 
@@ -105,15 +107,51 @@ public class S3CopyToKeyTest {
 	}
 
 	@Test
-	public void copyFileToKeyRejectsABlankOrAbsoluteKey(TestContext context) {
-		final Async async = context.async(3);
+	public void copyFileToKeyRejectsAnUnsafeKey(TestContext context) {
 		final String id = UUID.randomUUID().toString();
-		for (String invalidKey : new String[] {null, " ", "/moderation/report-3/" + id}) {
+		final String[] invalidKeys = {null, " ", "/moderation/report-3/" + id, "moderation/../" + id, "moderation/a b/" + id};
+		final Async async = context.async(invalidKeys.length);
+		for (String invalidKey : invalidKeys) {
 			storage.copyFileToKey(id, invalidKey, copied -> {
 				context.assertEquals("error", copied.getString("status"));
 				async.countDown();
 			});
 		}
+	}
+
+	/** In flat mode the source key is the id itself, not a hashed path. */
+	@Test
+	public void copyFileToKeyReadsTheFlatSourceKey(TestContext context) {
+		final Async async = context.async();
+		final String id = UUID.randomUUID().toString();
+		final String destinationKey = "moderation/report-4/" + id;
+		flatStorage.writeBuffer(id, Buffer.buffer("flat content"), "text/plain", "f.txt", written -> {
+			context.assertEquals("ok", written.getString("status"), written.encode());
+			flatStorage.copyFileToKey(id, destinationKey, copied -> {
+				context.assertEquals("ok", copied.getString("status"), copied.encode());
+				readRawKey(context, destinationKey, copy -> {
+					context.assertEquals("flat content", copy);
+					async.complete();
+				});
+			});
+		});
+	}
+
+	/** Same for the historical copy, which used to look the source up under a hashed path whatever the mode. */
+	@Test
+	public void copyFileReadsTheFlatSourceKey(TestContext context) {
+		final Async async = context.async();
+		final String id = UUID.randomUUID().toString();
+		flatStorage.writeBuffer(id, Buffer.buffer("flat content"), "text/plain", "f.txt", written -> {
+			context.assertEquals("ok", written.getString("status"), written.encode());
+			flatStorage.copyFile(id, copied -> {
+				context.assertEquals("ok", copied.getString("status"), copied.encode());
+				readRawKey(context, copied.getString("_id"), copy -> {
+					context.assertEquals("flat content", copy);
+					async.complete();
+				});
+			});
+		});
 	}
 
 	private static void readRawKey(TestContext context, String key, io.vertx.core.Handler<String> handler) {

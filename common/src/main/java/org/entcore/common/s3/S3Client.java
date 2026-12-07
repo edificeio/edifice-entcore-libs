@@ -54,6 +54,7 @@ import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
@@ -73,6 +74,9 @@ public class S3Client {
     private final boolean flat;
 
 	private static final long S3_DOWNLOAD_TIMEOUT_IN_MILLISECONDS = TimeUnit.HOURS.toMillis(1L);
+	private static final Pattern SAFE_KEY = Pattern.compile("(?!.*(^|/)\\.{1,2}(/|$))[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*");
+	/** S3 limit, in bytes: the whitelisted keys are ASCII, one char per byte. */
+	private static final int MAX_KEY_LENGTH = 1024;
 
     public S3Client(Vertx vertx, URI uri, String accessKey, String secretKey, String region, String bucket, String ssec) {
         this(vertx, uri, accessKey, secretKey, region, bucket, ssec, false);
@@ -591,25 +595,34 @@ public class S3Client {
 
 	public void copyFile(String from, String bucket, final Handler<AsyncResult<String>> handler) {
 		final String uuid = UUID.randomUUID().toString();
-		copyObject(getPath(from), getPath(uuid, this.flat), bucket, ar -> handler.handle(ar.map(uuid)));
+		copyObject(getPath(from, this.flat), getPath(uuid, this.flat), bucket, ar -> handler.handle(ar.map(uuid)));
 	}
 
 	/**
 	 * Copies the stored file {@code from} to the exact key {@code destinationKey}, used as-is: no hashed
 	 * folders, whatever the {@code flat} option. Lets a caller isolate copies under its own prefix
 	 * (e.g. {@code moderation/<reportId>/<fileId>}) in a bucket shared with other usages.
-	 * The result is the destination key.
+	 * The result is the destination key. Rejected unless {@link #isSafeKey(String)}.
 	 */
 	public void copyFileToKey(String from, String destinationKey, final Handler<AsyncResult<String>> handler) {
 		copyFileToKey(from, destinationKey, defaultBucket, handler);
 	}
 
 	public void copyFileToKey(String from, String destinationKey, String bucket, final Handler<AsyncResult<String>> handler) {
-		if (destinationKey == null || destinationKey.trim().isEmpty() || destinationKey.startsWith("/")) {
+		if (!isSafeKey(destinationKey)) {
 			handler.handle(new DefaultAsyncResult<>(new StorageException("Invalid destination key : " + destinationKey)));
 			return;
 		}
-		copyObject(getPath(from), destinationKey, bucket, ar -> handler.handle(ar.map(destinationKey)));
+		copyObject(getPath(from, this.flat), destinationKey, bucket, ar -> handler.handle(ar.map(destinationKey)));
+	}
+
+	/**
+	 * Whitelist of the keys a caller may name: segments of {@code [A-Za-z0-9._-]}, none empty, none {@code .} or
+	 * {@code ..} (a proxy or S3 implementation normalising the URI would resolve them out of the caller's prefix),
+	 * at most 1024 bytes as S3 allows.
+	 */
+	static boolean isSafeKey(String key) {
+		return key != null && key.length() <= MAX_KEY_LENGTH && SAFE_KEY.matcher(key).matches();
 	}
 
 	/** Server-side copy: the bytes never transit through the JVM. */

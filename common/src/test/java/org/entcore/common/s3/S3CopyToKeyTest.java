@@ -2,7 +2,6 @@ package org.entcore.common.s3;
 
 import io.vertx.core.Vertx;
 import io.vertx.core.buffer.Buffer;
-import io.vertx.core.json.JsonObject;
 import io.vertx.ext.unit.Async;
 import io.vertx.ext.unit.TestContext;
 import io.vertx.ext.unit.junit.VertxUnitRunner;
@@ -64,8 +63,8 @@ public class S3CopyToKeyTest {
 		final String destinationKey = "moderation/report-1/" + id;
 		storage.writeBuffer(id, Buffer.buffer("attachment content"), "text/plain", "a.txt", written -> {
 			context.assertEquals("ok", written.getString("status"), written.encode());
-			storage.copyFileToKey(id, destinationKey, copied -> {
-				context.assertEquals(new JsonObject().put("status", "ok").put("_id", destinationKey), copied);
+			storage.copyFileToKey(id, destinationKey).onComplete(context.asyncAssertSuccess(copiedKey -> {
+				context.assertEquals(destinationKey, copiedKey);
 				readRawKey(context, destinationKey, copy -> {
 					context.assertEquals("attachment content", copy);
 					readRawKey(context, S3Client.getPath(id), source -> {
@@ -73,7 +72,7 @@ public class S3CopyToKeyTest {
 						async.complete();
 					});
 				});
-			});
+			}));
 		});
 	}
 
@@ -99,23 +98,17 @@ public class S3CopyToKeyTest {
 	/** A file of the message body may have been deleted from the workspace since the message was sent. */
 	@Test
 	public void copyFileToKeyFailsWhenTheSourceIsMissing(TestContext context) {
-		final Async async = context.async();
-		storage.copyFileToKey(UUID.randomUUID().toString(), "moderation/report-2/missing", copied -> {
-			context.assertEquals("error", copied.getString("status"));
-			async.complete();
-		});
+		storage.copyFileToKey(UUID.randomUUID().toString(), "moderation/report-2/missing")
+				.onComplete(context.asyncAssertFailure());
 	}
 
 	@Test
 	public void copyFileToKeyRejectsAnUnsafeKey(TestContext context) {
 		final String id = UUID.randomUUID().toString();
 		final String[] invalidKeys = {null, " ", "/moderation/report-3/" + id, "moderation/../" + id, "moderation/a b/" + id};
-		final Async async = context.async(invalidKeys.length);
 		for (String invalidKey : invalidKeys) {
-			storage.copyFileToKey(id, invalidKey, copied -> {
-				context.assertEquals("error", copied.getString("status"));
-				async.countDown();
-			});
+			storage.copyFileToKey(id, invalidKey).onComplete(context.asyncAssertFailure(th ->
+					context.assertTrue(th.getMessage().startsWith("Invalid destination key"), th.getMessage())));
 		}
 	}
 
@@ -127,13 +120,11 @@ public class S3CopyToKeyTest {
 		final String destinationKey = "moderation/report-4/" + id;
 		flatStorage.writeBuffer(id, Buffer.buffer("flat content"), "text/plain", "f.txt", written -> {
 			context.assertEquals("ok", written.getString("status"), written.encode());
-			flatStorage.copyFileToKey(id, destinationKey, copied -> {
-				context.assertEquals("ok", copied.getString("status"), copied.encode());
+			flatStorage.copyFileToKey(id, destinationKey).onComplete(context.asyncAssertSuccess(copiedKey ->
 				readRawKey(context, destinationKey, copy -> {
 					context.assertEquals("flat content", copy);
 					async.complete();
-				});
-			});
+				})));
 		});
 	}
 

@@ -604,16 +604,13 @@ public class S3Client {
 	 * (e.g. {@code moderation/<reportId>/<fileId>}) in a bucket shared with other usages.
 	 * The result is the destination key. Rejected unless {@link #isSafeKey(String)}.
 	 */
-	public void copyFileToKey(String from, String destinationKey, final Handler<AsyncResult<String>> handler) {
-		copyFileToKey(from, destinationKey, defaultBucket, handler);
-	}
-
-	public void copyFileToKey(String from, String destinationKey, String bucket, final Handler<AsyncResult<String>> handler) {
+	public Future<String> copyFileToKey(String from, String destinationKey) {
 		if (!isSafeKey(destinationKey)) {
-			handler.handle(new DefaultAsyncResult<>(new StorageException("Invalid destination key : " + destinationKey)));
-			return;
+			return Future.failedFuture(new StorageException("Invalid destination key : " + destinationKey));
 		}
-		copyObject(getPath(from, this.flat), destinationKey, bucket, ar -> handler.handle(ar.map(destinationKey)));
+		final Promise<Void> promise = Promise.promise();
+		copyObject(getPath(from, this.flat), destinationKey, defaultBucket, promise);
+		return promise.future().map(destinationKey);
 	}
 
 	/**

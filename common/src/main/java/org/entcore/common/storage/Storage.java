@@ -95,10 +95,10 @@ public interface Storage {
 
 	/**
 	 * Copies the file {@code id} to the exact key {@code destinationKey}, used as-is, to isolate the copy under
-	 * a caller-owned prefix. Replies {@code {"status":"ok","_id":destinationKey}}. Only S3 supports it.
+	 * a caller-owned prefix. Completes with the destination key. Only S3 supports it.
 	 */
-	default void copyFileToKey(String id, String destinationKey, final Handler<JsonObject> handler) {
-		handler.handle(new JsonObject().put("status", "error").put("message", "copy.to.key.unsupported"));
+	default Future<String> copyFileToKey(String id, String destinationKey) {
+		return Future.failedFuture("copy.to.key.unsupported");
 	}
 
 	void writeToFileSystem(String [] ids, String destinationPath, JsonObject alias, Handler<JsonObject> handler);

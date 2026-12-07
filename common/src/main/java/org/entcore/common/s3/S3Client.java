@@ -591,19 +591,40 @@ public class S3Client {
 
 	public void copyFile(String from, String bucket, final Handler<AsyncResult<String>> handler) {
 		final String uuid = UUID.randomUUID().toString();
-		final String id = getPath(uuid, this.flat);
+		copyObject(getPath(from), getPath(uuid, this.flat), bucket, ar -> handler.handle(ar.map(uuid)));
+	}
 
+	/**
+	 * Copies the stored file {@code from} to the exact key {@code destinationKey}, used as-is: no hashed
+	 * folders, whatever the {@code flat} option. Lets a caller isolate copies under its own prefix
+	 * (e.g. {@code moderation/<reportId>/<fileId>}) in a bucket shared with other usages.
+	 * The result is the destination key.
+	 */
+	public void copyFileToKey(String from, String destinationKey, final Handler<AsyncResult<String>> handler) {
+		copyFileToKey(from, destinationKey, defaultBucket, handler);
+	}
+
+	public void copyFileToKey(String from, String destinationKey, String bucket, final Handler<AsyncResult<String>> handler) {
+		if (destinationKey == null || destinationKey.trim().isEmpty() || destinationKey.startsWith("/")) {
+			handler.handle(new DefaultAsyncResult<>(new StorageException("Invalid destination key : " + destinationKey)));
+			return;
+		}
+		copyObject(getPath(from), destinationKey, bucket, ar -> handler.handle(ar.map(destinationKey)));
+	}
+
+	/** Server-side copy: the bytes never transit through the JVM. */
+	private void copyObject(String sourceKey, String destinationKey, String bucket, final Handler<AsyncResult<Void>> handler) {
 		RequestOptions requestOptions = new RequestOptions()
 			.setMethod(HttpMethod.PUT)
 			.setHost(host)
-			.setURI("/" + bucket + "/" + encodeUrlPath(id));
+			.setURI("/" + bucket + "/" + encodeUrlPath(destinationKey));
 
 		httpClient.request(requestOptions)
 			.flatMap(req -> {
 				AwsUtils.setSSECCopy(req, ssec);
 				// Set before signing: SigV4 collects the x-amz-* headers carried by the request at signature
 				// time, and S3 rejects the request naming any x-amz-* header absent from SignedHeaders.
-				req.putHeader("x-amz-copy-source", "/" + bucket + "/" + encodeUrlPath(getPath(from)));
+				req.putHeader("x-amz-copy-source", "/" + bucket + "/" + encodeUrlPath(sourceKey));
 				try {
 					AwsUtils.sign(req, accessKey, secretKey, region);
 				} catch (SignatureException e) {
@@ -615,7 +636,7 @@ public class S3Client {
 			})
 			.onSuccess(response -> {
 				if (response.statusCode() == 200) {
-					handler.handle(new DefaultAsyncResult<>(uuid));
+					handler.handle(new DefaultAsyncResult<>((Void) null));
 				} else {
 					handler.handle(new DefaultAsyncResult<>(new StorageException(response.statusMessage())));
 				}

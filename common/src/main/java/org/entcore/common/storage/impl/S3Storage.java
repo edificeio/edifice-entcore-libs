@@ -398,7 +398,18 @@ public class S3Storage implements Storage {
             }
         });
     }
-    
+
+    @Override
+    public void copyFileToKey(String id, String destinationKey, final Handler<JsonObject> handler) {
+        s3Client.copyFileToKey(id, destinationKey, event -> {
+            if (event.succeeded()) {
+                handler.handle(new JsonObject().put("status", "ok").put("_id", event.result()));
+            } else {
+                handler.handle(new JsonObject().put("status", "error").put("message", event.cause().getMessage()));
+            }
+        });
+    }
+
     @Override
     public void removeFile(String id, final Handler<JsonObject> handler) {
         s3Client.deleteFile(id, new Handler<AsyncResult<Void>>() {

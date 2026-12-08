@@ -3,6 +3,8 @@ package org.entcore.common.s3;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 public class S3ClientTest {
 
@@ -43,6 +45,27 @@ public class S3ClientTest {
 	public void decodePathRestoresTheKey() {
 		final String key = "dossier privé/rapport (v2).pdf";
 		assertEquals(key, S3Client.decodePath(S3Client.encodeUrlPath(key)));
+	}
+
+	@Test
+	public void isSafeKeyAcceptsAPrefixedId() {
+		assertTrue(S3Client.isSafeKey("moderation/bd06ba32-1234-4c8f-9e4f-2f3b1a0d5c77/77/5c/file.v2_a"));
+		assertTrue(S3Client.isSafeKey("a..b/.hidden"));
+	}
+
+	/** Dot segments would let a normalising proxy or S3 resolve the copy out of the caller's prefix. */
+	@Test
+	public void isSafeKeyRejectsAnythingOutsideTheWhitelist() {
+		for (String key : new String[] {null, "", " ", "/a", "a/", "a//b", ".", "..", "a/../b", "../a", "a/..", "a/./b",
+				"a b", "a?b", "a#b", "a%2Fb", "a\\b", "a\nb", "é", "a/~"}) {
+			assertFalse(String.valueOf(key), S3Client.isSafeKey(key));
+		}
+		assertTrue(S3Client.isSafeKey(repeat('a', 1024)));
+		assertFalse(S3Client.isSafeKey(repeat('a', 1025)));
+	}
+
+	private static String repeat(char c, int n) {
+		return new String(new char[n]).replace('\0', c);
 	}
 
 }

@@ -93,6 +93,14 @@ public interface Storage {
 
 	void copyFile(String id, final Handler<JsonObject> handler);
 
+	/**
+	 * Copies the file {@code id} to the exact key {@code destinationKey}, used as-is, to isolate the copy under
+	 * a caller-owned prefix. Completes with the destination key. Only S3 supports it.
+	 */
+	default Future<String> copyFileToKey(String id, String destinationKey) {
+		return Future.failedFuture("copy.to.key.unsupported");
+	}
+
 	void writeToFileSystem(String [] ids, String destinationPath, JsonObject alias, Handler<JsonObject> handler);
 
 	String getProtocol();

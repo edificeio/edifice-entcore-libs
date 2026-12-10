@@ -7,6 +7,8 @@ import org.entcore.broker.api.dto.timeline.*;
 /**
  * Broker listener interface for Timeline services.
  * This interface defines methods to register and send notifications through the Timeline broker.
+ * Contract only, kept to generate the clients: timeline listens with io.edifice.timeline.events.TimelineBrokerListener,
+ * which registers its subjects with the broker itself, so the broker no longer proxies them from this contract.
  */
 public interface TimelineBrokerListener {
   
@@ -17,7 +19,7 @@ public interface TimelineBrokerListener {
    * @param request Request object containing notification template details
    * @return Response indicating success or failure of the registration
    */
-  @BrokerListener(subject = "timeline.notification.register", proxy = true)
+  @BrokerListener(subject = "timeline.notification.register", proxy = false)
   Future<RegisterNotificationResponseDTO> registerNotification(RegisterNotificationRequestDTO request);
   
   /**
@@ -27,7 +29,7 @@ public interface TimelineBrokerListener {
    * @param request Request containing a list of notification templates to register
    * @return Response indicating success or failure of the registrations
    */
-  @BrokerListener(subject = "timeline.notification.register.batch", proxy = true, broadcast = true)
+  @BrokerListener(subject = "timeline.notification.register.batch", proxy = false, broadcast = true)
   Future<RegisterNotificationResponseDTO> registerNotifications(RegisterNotificationBatchRequestDTO request);
   
   /**
@@ -37,7 +39,7 @@ public interface TimelineBrokerListener {
    * @param request Request object containing notification details and recipients
    * @return Response indicating delivery status of the notification
    */
-  @BrokerListener(subject = "timeline.notification.send", proxy = true)
+  @BrokerListener(subject = "timeline.notification.send", proxy = false)
   Future<SendNotificationResponseDTO> sendNotification(SendNotificationRequestDTO request);
 
   /**
@@ -47,6 +49,6 @@ public interface TimelineBrokerListener {
    * @param request Request object containing timeline i18n details
    * @return Response indicating success or failure of the registration
    */
-  @BrokerListener(subject = "timeline.i18n.register", proxy = true, broadcast = true)
+  @BrokerListener(subject = "timeline.i18n.register", proxy = false, broadcast = true)
   Future<RegisterTimelineI18nResponseDTO> registerTimelineI18n(RegisterTimelineI18nRequestDTO request);
 }

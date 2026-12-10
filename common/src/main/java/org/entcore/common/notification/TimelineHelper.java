@@ -137,6 +137,9 @@ public class TimelineHelper {
 			}
 
 			event.put("pushNotif", params.remove("pushNotif"));
+			if( params.getString("moderationUri") != null ) {
+				event.put("moderationUri", params.remove("moderationUri"));
+			}
 			event.put("disableMailNotification", params.remove("disableMailNotification"));
 
 			HttpServerRequest request;

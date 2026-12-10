@@ -1,6 +1,6 @@
-/* Copyright © "Open Digital Education", 2019
+/* Copyright © "Edifice", 2019
  *
- * This program is published by "Open Digital Education".
+ * This program is published by "Edifice".
  *
  */
 

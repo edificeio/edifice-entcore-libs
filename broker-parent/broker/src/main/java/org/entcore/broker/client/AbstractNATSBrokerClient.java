@@ -80,6 +80,8 @@ public abstract class AbstractNATSBrokerClient implements BrokerClient {
      * by the JVM that receives it must reach every JVM when Vert.x is not clustered.
      */
     protected final Set<String> broadcastSubjects;
+    /** Header of broker.add set to "true" by a listener whose subject every instance must listen to */
+    public static final String BROADCAST_HEADER = "broadcast";
     static final List<String> DEFAULT_BROADCAST_SUBJECTS = Arrays.asList(
         "timeline.notification.register", "timeline.notification.register.batch", "timeline.i18n.register");
 
@@ -175,10 +177,11 @@ public abstract class AbstractNATSBrokerClient implements BrokerClient {
     /**
      * Sets up the 2 event bus addresses on which this class will listen to take into account
      * subjects that were not present in the static contracts.
-     * broker.add -> excepts a string with the name of the subject to listen to
+     * broker.add -> excepts a string with the name of the subject to listen to, and the header
+     * {@value #BROADCAST_HEADER} set to "true" when every instance must listen to it
      * broker.remove -> excepts a string with the name of the subject to stop listening to
      */
-    private void listenDynamicSubjectRegistration() {
+    void listenDynamicSubjectRegistration() {
         final EventBus eb = this.vertx.eventBus();
         eb.<String>consumer("broker.remove", m -> {
             final String subjectToRemove = m.body();
@@ -204,7 +207,7 @@ public abstract class AbstractNATSBrokerClient implements BrokerClient {
             } else {
                 log.info("Adding subject '" + subjectToListen + "'");
                 subscriptions.add(subjectToListen);
-                subscribeDynamic(subjectToListen)
+                subscribeDynamic(subjectToListen, "true".equals(m.headers().get(BROADCAST_HEADER)))
                 .onSuccess(e ->  {
                     log.info("Now listening for subject '" + subjectToListen + "'");
                     m.reply(new JsonObject().put("ok", true));
@@ -217,10 +220,13 @@ public abstract class AbstractNATSBrokerClient implements BrokerClient {
         });
     }
 
-    /** Listens to a subject added by broker.add: by every instance if it is a broadcast subject, else by the queue group */
-    Future<Void> subscribeDynamic(final String subject) {
+    /**
+     * Listens to a subject added by broker.add: by every instance if the listener asks for it or if it is in
+     * {@link #broadcastSubjects}, else by the queue group
+     */
+    Future<Void> subscribeDynamic(final String subject, final boolean broadcast) {
         final NatsClient natsClient = getNatsClientForSubject(subject);
-        if (broadcastSubjects.contains(subject)) {
+        if (broadcast || broadcastSubjects.contains(subject)) {
             log.info("Subject '" + subject + "' is listened to by every instance");
             return natsClient.subscribe(subject, this::proxifyNatsMessage);
         }

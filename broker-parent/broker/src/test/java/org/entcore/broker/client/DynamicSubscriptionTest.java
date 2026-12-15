@@ -3,6 +3,7 @@ package org.entcore.broker.client;
 import io.nats.vertx.NatsClient;
 import io.vertx.core.Future;
 import io.vertx.core.Vertx;
+import io.vertx.core.eventbus.DeliveryOptions;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 import org.junit.After;
@@ -14,12 +15,15 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 /**
- * A subject added dynamically (broker.add) is listened to by every instance when it is a broadcast subject,
- * so that a registration reaches every JVM; by one instance of the queue group otherwise.
+ * A subject added dynamically (broker.add) is listened to by every instance when the listener asks for it (header
+ * "broadcast") or when it is a broadcast subject of the configuration, so that a registration reaches every JVM;
+ * by one instance of the queue group otherwise.
  */
 public class DynamicSubscriptionTest {
 
@@ -38,36 +42,57 @@ public class DynamicSubscriptionTest {
     }
 
     @Test
-    public void timelineRegistrationsAreBroadcastByDefault() {
+    public void subjectWithTheBroadcastHeaderIsListenedToByEveryInstance() throws Exception {
         final TestClient client = new TestClient(vertx);
 
-        client.subscribeDynamic("timeline.notification.register");
-        client.subscribeDynamic("timeline.notification.register.batch");
-        client.subscribeDynamic("timeline.i18n.register");
+        add(client, "custom.register", true);
+
+        assertEquals(Collections.singletonList("custom.register"), subscribed);
+    }
+
+    @Test
+    public void subjectWithoutTheHeaderUsesTheQueueGroup() throws Exception {
+        final TestClient client = new TestClient(vertx);
+
+        add(client, "timeline.notification.send", false);
+
+        assertEquals(Collections.singletonList("timeline.notification.send|entcore"), subscribed);
+    }
+
+    @Test
+    public void timelineRegistrationsAreBroadcastByDefault() throws Exception {
+        final TestClient client = new TestClient(vertx);
+
+        add(client, "timeline.notification.register", false);
+        add(client, "timeline.notification.register.batch", false);
+        add(client, "timeline.i18n.register", false);
 
         assertEquals(Arrays.asList("timeline.notification.register", "timeline.notification.register.batch",
                 "timeline.i18n.register"), subscribed);
     }
 
     @Test
-    public void otherSubjectsUseTheQueueGroup() {
-        final TestClient client = new TestClient(vertx);
-
-        client.subscribeDynamic("timeline.notification.send");
-
-        assertEquals(Collections.singletonList("timeline.notification.send|entcore"), subscribed);
-    }
-
-    @Test
-    public void broadcastSubjectsComeFromTheConfiguration() {
+    public void broadcastSubjectsComeFromTheConfiguration() throws Exception {
         vertx.getOrCreateContext().config()
                 .put("broadcast-subjects", new JsonArray().add("custom.register"));
         final TestClient client = new TestClient(vertx);
 
-        client.subscribeDynamic("custom.register");
-        client.subscribeDynamic("timeline.notification.register");
+        add(client, "custom.register", false);
+        add(client, "timeline.notification.register", false);
 
         assertEquals(Arrays.asList("custom.register", "timeline.notification.register|entcore"), subscribed);
+    }
+
+    /** Sends the subject to broker.add as a listener does, and waits for the answer of the broker */
+    private void add(final TestClient client, final String subject, final boolean broadcast) throws Exception {
+        client.listenDynamicSubjectRegistration();
+        final DeliveryOptions options = new DeliveryOptions();
+        if (broadcast) {
+            options.addHeader(AbstractNATSBrokerClient.BROADCAST_HEADER, "true");
+        }
+        final Object reply = vertx.eventBus().request("broker.add", subject, options)
+                .toCompletionStage().toCompletableFuture().get(5, TimeUnit.SECONDS).body();
+        assertTrue(((JsonObject) reply).getBoolean("ok"));
     }
 
     private NatsClient recordingNatsClient() {

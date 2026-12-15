@@ -11,6 +11,7 @@ import io.vertx.core.Promise;
 import io.vertx.core.Vertx;
 import io.vertx.core.eventbus.EventBus;
 import io.vertx.core.eventbus.MessageConsumer;
+import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 import io.vertx.core.logging.Logger;
 import io.vertx.core.logging.LoggerFactory;
@@ -74,7 +75,14 @@ public abstract class AbstractNATSBrokerClient implements BrokerClient {
     protected final String serverId = UUID.randomUUID().toString();
     protected final Set<String> subscriptions = new HashSet<>();
     protected final Map<String, Object> listeners = new HashMap<>();
-    
+    /**
+     * Subjects added by broker.add that every instance listens to, without queue group: a registration kept in memory
+     * by the JVM that receives it must reach every JVM when Vert.x is not clustered.
+     */
+    protected final Set<String> broadcastSubjects;
+    static final List<String> DEFAULT_BROADCAST_SUBJECTS = Arrays.asList(
+        "timeline.notification.register", "timeline.notification.register.batch", "timeline.i18n.register");
+
     // EventBus consumers
     private MessageConsumer<?> publishConsumer;
     private MessageConsumer<?> requestConsumer;
@@ -88,6 +96,13 @@ public abstract class AbstractNATSBrokerClient implements BrokerClient {
         this.vertx = vertx;
         final JsonObject conf = vertx.getOrCreateContext().config();
         this.defaultTimeout = conf.getLong("request-default-timeout", 5000L);
+        final JsonArray broadcast = conf.getJsonArray("broadcast-subjects");
+        this.broadcastSubjects = new HashSet<>();
+        if (broadcast == null) {
+            this.broadcastSubjects.addAll(DEFAULT_BROADCAST_SUBJECTS);
+        } else {
+            broadcast.forEach(subject -> this.broadcastSubjects.add((String) subject));
+        }
     }
     
     // ============================================================
@@ -189,8 +204,7 @@ public abstract class AbstractNATSBrokerClient implements BrokerClient {
             } else {
                 log.info("Adding subject '" + subjectToListen + "'");
                 subscriptions.add(subjectToListen);
-                final NatsClient natsClient = getNatsClientForSubject(subjectToListen);
-                natsClient.subscribe(subjectToListen, this.getQueueName(), this::proxifyNatsMessage)
+                subscribeDynamic(subjectToListen)
                 .onSuccess(e ->  {
                     log.info("Now listening for subject '" + subjectToListen + "'");
                     m.reply(new JsonObject().put("ok", true));
@@ -201,6 +215,16 @@ public abstract class AbstractNATSBrokerClient implements BrokerClient {
                 });
             }
         });
+    }
+
+    /** Listens to a subject added by broker.add: by every instance if it is a broadcast subject, else by the queue group */
+    Future<Void> subscribeDynamic(final String subject) {
+        final NatsClient natsClient = getNatsClientForSubject(subject);
+        if (broadcastSubjects.contains(subject)) {
+            log.info("Subject '" + subject + "' is listened to by every instance");
+            return natsClient.subscribe(subject, this::proxifyNatsMessage);
+        }
+        return natsClient.subscribe(subject, this.getQueueName(), this::proxifyNatsMessage);
     }
 
     @Override

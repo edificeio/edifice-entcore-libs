@@ -1,5 +1,6 @@
 package org.entcore.broker.api.utils;
 
+import io.vertx.core.Future;
 import io.vertx.core.json.JsonObject;
 import org.entcore.broker.api.BrokerListener;
 import org.entcore.broker.api.utils.dummy.*;
@@ -8,6 +9,7 @@ import org.junit.Test;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public class BrokerProxyUtilsTest {
@@ -91,4 +93,14 @@ public class BrokerProxyUtilsTest {
     assertEquals("Should find all listeners and just these functions", 2, listeners.size());
   }
 
+
+  @Test
+  public void testFailureFromACodeIsABusinessFailure() {
+    assertTrue(BrokerProxyUtils.isBusinessFailure(Future.failedFuture("authentication.failed").cause()));
+  }
+
+  @Test
+  public void testExceptionIsNotABusinessFailure() {
+    assertFalse(BrokerProxyUtils.isBusinessFailure(new IllegalStateException("boom")));
+  }
 }

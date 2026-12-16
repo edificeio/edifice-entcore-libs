@@ -7,6 +7,7 @@ import io.vertx.core.Vertx;
 import io.vertx.core.eventbus.EventBus;
 import io.vertx.core.eventbus.Message;
 import io.vertx.core.eventbus.MessageConsumer;
+import io.vertx.core.impl.NoStackTraceThrowable;
 import io.vertx.core.logging.Logger;
 import io.vertx.core.logging.LoggerFactory;
 import org.apache.commons.lang3.StringUtils;
@@ -145,12 +146,24 @@ public class BrokerProxyUtils {
       ((Future<?>) response).onSuccess(finalResponse -> {
         sendSuccess(finalResponse, message);
       }).onFailure(err -> {
-        log.error("Error while processing message on address " + address, err);
+        if (isBusinessFailure(err)) {
+          log.debug("Business failure on address " + address + " : " + err.getMessage());
+        } else {
+          log.error("Error while processing message on address " + address, err);
+        }
         message.fail(500, err.getMessage());
       });
     } else {
       sendSuccess(response, message);
     }
+  }
+
+  /**
+   * A failure built from a code (Future.failedFuture("code"), e.g. authentication.failed) is an expected outcome,
+   * not a bug: it carries no stack and must not be logged as an error.
+   */
+  static boolean isBusinessFailure(Throwable err) {
+    return err instanceof NoStackTraceThrowable;
   }
 
   private static int getErrorCodeForException(Exception response) {

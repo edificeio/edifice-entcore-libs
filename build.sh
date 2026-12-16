@@ -212,10 +212,18 @@ publishNexusNpm() {
     echo "NEXUS_NPM_AUTH is required to publish on Nexus"
     return 1
   fi
-  # The tag of edifice publish : the branch that git reports, main => latest
+  # The tag of edifice publish : GIT_BRANCH first (Jenkins checks out a detached HEAD), then the branch of git,
+  # main or master => latest
   local branch tag dir failed=0
-  branch=$(git rev-parse --abbrev-ref HEAD | sed -e "s|origin/||g")
-  tag=$([ "$branch" = "main" ] && echo "latest" || echo "$branch")
+  branch=$(echo "${GIT_BRANCH:-$(git rev-parse --abbrev-ref HEAD)}" | sed -e "s|origin/||g")
+  case "$branch" in
+    main|master) tag=latest ;;
+    *) tag=$branch ;;
+  esac
+  if [ -z "$tag" ] || [ "$tag" = "HEAD" ]; then
+    echo "[publishNexusNpm] no branch name to tag the clients (GIT_BRANCH is empty and HEAD is detached)"
+    return 1
+  fi
   for dir in $NPM_CLIENTS; do
     if [ ! -f "$dir/package.json" ]; then
       echo "[publishNexusNpm] $dir was not generated"

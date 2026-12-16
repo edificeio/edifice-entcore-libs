@@ -46,6 +46,22 @@ pipeline {
         sh "DRY_RUN=false ./build.sh \$BUILD_SH_EXTRA_PARAM publish"
       }
     }
+    // The npm clients on Nexus too (ENABLING-1461), the versions that Publish has just put on npmjs. A failure leaves the build
+    // UNSTABLE : they are on npmjs already. The credentials are only read here. Temporary, until the cut-over of npmjs (ENABLING-1458).
+    stage('Publish Nexus') {
+      steps {
+        catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+          withCredentials([usernamePassword(credentialsId: 'nexus-npm-publish', usernameVariable: 'NEXUS_NPM_USR', passwordVariable: 'NEXUS_NPM_PSW')]) {
+            // set +x : the log must never show the credentials
+            sh '''
+              set +x
+              export NEXUS_NPM_AUTH=$(printf "%s:%s" "$NEXUS_NPM_USR" "$NEXUS_NPM_PSW" | base64 | tr -d "\\n")
+              ./build.sh $BUILD_SH_EXTRA_PARAM publishNexusNpm
+            '''
+          }
+        }
+      }
+    }
     stage('Image') {
       steps {
         sh "./edifice image --rebuild=false probes broker-parent"

@@ -147,18 +147,48 @@ publish() {
   esac
 
   docker compose run --rm  maven mvn $MVN_OPTS -DrepositoryId=ode-$nexusRepository -DskipTests --settings /var/maven/.m2/settings.xml deploy
+  npmjsBefore
   ./edifice publish --clients=true --dry-run=false --service=false  --project-type=entcore $EDIFICE_CLI_DEBUG_OPTION
 }
 
-# Publishes on Nexus too (ENABLING-1461) the npm clients that publish put on npmjs (broker-parent/broker-client/{nest,node}),
-# with the same content, version and tag : nothing is generated nor built again, each package is packed again. Only a version
-# that is on npmjs goes to Nexus (publish may have failed before it), and a version already on Nexus is left as it is.
+# The npm clients that edifice publish puts on npmjs, also published on Nexus by publishNexusNpm (ENABLING-1461)
+NPM_CLIENTS="broker-parent/broker-client/nest broker-parent/broker-client/node"
+# Where publish notes the clients whose version was on npmjs before it (node_modules is never packed)
+NPMJS_BEFORE=node_modules/.npmjs-before
+# Image and user of the pnpm of edifice publish (edifice-cli : --pnpm-image), for an archive identical to the one it publishes
+PNPM_IMAGE=opendigitaleducation/mvn-java25-node22:latest
+
+# Notes the npm clients whose version is already on npmjs : edifice publish does not publish them again, then publishNexusNpm must
+# not publish them on Nexus either (it would pack the workspace, maybe not what npmjs has). Run before edifice publish : only
+# versions published long ago are looked for, they are on npmjs for sure.
+npmjsBefore() {
+  local dir found
+  rm -Rf "$NPMJS_BEFORE"
+  mkdir -p "$NPMJS_BEFORE"
+  for dir in $NPM_CLIENTS; do
+    [ -f "$dir/package.json" ] || continue
+    found=$(docker run -i --rm -u "$(id -u):$(id -g)" -w /home/node/app -v "$PWD/$dir:/home/node/app" "$PNPM_IMAGE" sh -s <<'EOF'
+name=$(node -p "require('./package.json').name")
+version=$(node -p "require('./package.json').version")
+cd /tmp && npm view "$name@$version" version --registry https://registry.npmjs.org/ --cache /tmp/npm-cache 2>/dev/null || true
+EOF
+)
+    if [ -n "$found" ]; then touch "$NPMJS_BEFORE/$(basename "$dir")"; fi
+  done
+}
+
+# Publishes on Nexus too (ENABLING-1461) the npm clients that publish has just put on npmjs, with the same version and tag : nothing
+# is generated nor built again. Each client is packed again, by the same pnpm in the same image as edifice publish, so that the
+# archive is the one of npmjs. Run only when publish succeeded : a client whose version was on npmjs before (npmjsBefore) is left
+# to the republication of Nexus, and a version already on Nexus is left as it is.
 # The generated .npmrc routes the scope @edifice.io to npmjs, and the registry of a scope wins over --registry : the archive is
 # published from a directory of its own, outside the workspace, with a configuration that only holds the credentials of Nexus.
 # Temporary : at the cut-over of npmjs (ENABLING-1458), edifice-cli publishes on Nexus and this goes away.
 #   NEXUS_NPM_AUTH   base64 of <user>:<password> of the npm repository of Nexus
 publishNexusNpm() {
-  if [ -z "$NEXUS_NPM_AUTH" ]; then
+  # No trace (DEBUG=true) : it would show the credentials
+  { set +x; } 2>/dev/null
+  if [ -z "${NEXUS_NPM_AUTH:+set}" ]; then
     echo "NEXUS_NPM_AUTH is required to publish on Nexus"
     return 1
   fi
@@ -166,14 +196,19 @@ publishNexusNpm() {
   local branch tag dir failed=0
   branch=$(git rev-parse --abbrev-ref HEAD | sed -e "s|origin/||g")
   tag=$([ "$branch" = "main" ] && echo "latest" || echo "$branch")
-  for dir in broker-parent/broker-client/nest broker-parent/broker-client/node; do
+  for dir in $NPM_CLIENTS; do
     if [ ! -f "$dir/package.json" ]; then
       echo "[publishNexusNpm] $dir was not generated"
       failed=1
       continue
     fi
+    if [ -e "$NPMJS_BEFORE/$(basename "$dir")" ]; then
+      echo "[publishNexusNpm] $dir : its version was on npmjs before this build, left to the republication of Nexus"
+      continue
+    fi
     echo "[publishNexusNpm] $dir"
-    docker compose run -T --rm -e NEXUS_NPM_AUTH -e TAG="$tag" -w "/usr/src/maven/$dir" maven sh -s <<'EOF' || failed=1
+    docker run -i --rm -u "$(id -u):$(id -g)" -w /home/node/app -v "$PWD/$dir:/home/node/app" -e NEXUS_NPM_AUTH -e TAG="$tag" \
+      "$PNPM_IMAGE" sh -s <<'EOF' || failed=1
 set -e
 registry=https://maven.opendigitaleducation.com/repository/npm-edifice/
 name=$(node -p "require('./package.json').name")
@@ -183,27 +218,17 @@ trap 'rm -Rf "$work"' EXIT
 : >"$work/.npmrc"
 # npm with a configuration of its own, run from the directory of the archive (no .npmrc of the workspace)
 npmIn() {
-  (cd "$work" && npm --userconfig "$work/.npmrc" --cache "$work/cache" "$@")
+  (cd "$work" && npm --userconfig "$work/.npmrc" --cache "$work/cache" --registry "$registry" "$@")
 }
-# npmjs may take a little time to show a version that was just published
-found=""
-for try in 1 2 3; do
-  found=$(npmIn view "$name@$version" version --registry https://registry.npmjs.org/ 2>/dev/null || true)
-  if [ -n "$found" ]; then break; fi
-  if [ "$try" != 3 ]; then sleep 20; fi
-done
-if [ -z "$found" ]; then
-  echo "$name@$version is not on npmjs : nothing to publish on Nexus"
-  exit 1
-fi
 # Read anonymously : wrong credentials must not hide a version that is there
-if [ -n "$(npmIn view "$name@$version" version --registry "$registry" 2>/dev/null || true)" ]; then
+if [ -n "$(npmIn view "$name@$version" version 2>/dev/null || true)" ]; then
   echo "$name@$version is already published on Nexus"
   exit 0
 fi
-archive=$(npm pack --ignore-scripts --pack-destination "$work" | tail -1)
+pnpm pack --pack-destination "$work/archive" >/dev/null
+archive=$(ls "$work"/archive/*.tgz)
 printf '%s:_auth=%s\n' "${registry#https:}" "$NEXUS_NPM_AUTH" >"$work/.npmrc"
-npmIn publish "$work/$archive" --registry "$registry" --access public --tag "$TAG" --ignore-scripts
+npmIn publish "$archive" --access public --tag "$TAG" --ignore-scripts
 echo "$name@$version published on Nexus (tag $TAG)"
 EOF
   done

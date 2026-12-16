@@ -155,25 +155,45 @@ publish() {
 NPM_CLIENTS="broker-parent/broker-client/nest broker-parent/broker-client/node"
 # Where publish notes the clients whose version was on npmjs before it (node_modules is never packed)
 NPMJS_BEFORE=node_modules/.npmjs-before
-# Image and user of the pnpm of edifice publish (edifice-cli : --pnpm-image), for an archive identical to the one it publishes
+# Image of the pnpm of edifice publish (edifice-cli : --pnpm-image), for an archive identical to the one it publishes. To change
+# with the default of edifice-cli : another pnpm may pack other bytes
 PNPM_IMAGE=opendigitaleducation/mvn-java25-node22:latest
+# Runs a command in the directory $1 of the workspace, in the container of the pnpm of edifice publish : same image, user and
+# volumes (edifice-cli : getDockerCommandForPnpm), the input given to it. Extra options of docker run before the image : PNPM_RUN_OPTS
+pnpmRun() {
+  local dir=$1
+  shift
+  docker run -i --rm -u "$(id -u):$(id -g)" -w /home/node/app -v "$PWD/$dir:/home/node/app" -v "$HOME/.pnpm:/.pnpm" \
+    -v "$HOME/.npm:/.npm" $PNPM_RUN_OPTS "$PNPM_IMAGE" "$@"
+}
 
 # Notes the npm clients whose version is already on npmjs : edifice publish does not publish them again, then publishNexusNpm must
-# not publish them on Nexus either (it would pack the workspace, maybe not what npmjs has). Run before edifice publish : only
-# versions published long ago are looked for, they are on npmjs for sure.
+# not publish them on Nexus either (it would pack them again, maybe not the bytes npmjs has). Run before edifice publish : only
+# versions published long ago are looked for, they are on npmjs for sure. Only a 404 of npmjs means absent : any other error
+# (network, docker) counts as present, the version is then left to the republication of Nexus.
 npmjsBefore() {
   local dir found
   rm -Rf "$NPMJS_BEFORE"
   mkdir -p "$NPMJS_BEFORE"
   for dir in $NPM_CLIENTS; do
     [ -f "$dir/package.json" ] || continue
-    found=$(docker run -i --rm -u "$(id -u):$(id -g)" -w /home/node/app -v "$PWD/$dir:/home/node/app" "$PNPM_IMAGE" sh -s <<'EOF'
+    found=$(pnpmRun "$dir" sh -s <<'EOF'
 name=$(node -p "require('./package.json').name")
 version=$(node -p "require('./package.json').version")
-cd /tmp && npm view "$name@$version" version --registry https://registry.npmjs.org/ --cache /tmp/npm-cache 2>/dev/null || true
+cd /tmp
+if out=$(npm view "$name@$version" version --registry https://registry.npmjs.org/ 2>/tmp/npm-view.err); then
+  [ -n "$out" ] && echo present || echo absent
+elif grep -q E404 /tmp/npm-view.err; then
+  echo absent
+else
+  echo error
+fi
 EOF
 )
-    if [ -n "$found" ]; then touch "$NPMJS_BEFORE/$(basename "$dir")"; fi
+    if [ "$found" != absent ]; then
+      [ "$found" = present ] || echo "[publish] $dir : npmjs could not be read, its version is left to the republication of Nexus"
+      touch "$NPMJS_BEFORE/$(basename "$dir")"
+    fi
   done
 }
 
@@ -207,8 +227,7 @@ publishNexusNpm() {
       continue
     fi
     echo "[publishNexusNpm] $dir"
-    docker run -i --rm -u "$(id -u):$(id -g)" -w /home/node/app -v "$PWD/$dir:/home/node/app" -e NEXUS_NPM_AUTH -e TAG="$tag" \
-      "$PNPM_IMAGE" sh -s <<'EOF' || failed=1
+    PNPM_RUN_OPTS="-e NEXUS_NPM_AUTH -e TAG=$tag" pnpmRun "$dir" sh -s <<'EOF' || failed=1
 set -e
 registry=https://maven.opendigitaleducation.com/repository/npm-edifice/
 name=$(node -p "require('./package.json').name")

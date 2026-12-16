@@ -240,7 +240,7 @@ public class PostgresEmailSender implements MassEmailSender {
                         if (r.failed()) {
                             logger.error("Failed to save mail: ", r.cause());
                             if(handler != null){
-                                handleAsyncError("Message is null.", handler);
+                                handleAsyncError("Failed to save mail.", handler);
                             }
                         } else {
                             if(handler != null) {

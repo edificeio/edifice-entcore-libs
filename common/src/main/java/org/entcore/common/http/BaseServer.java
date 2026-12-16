@@ -390,9 +390,9 @@ public abstract class BaseServer extends Server {
 		final String className = this.getClass().getSimpleName();
 		final String assetsDirectory = config.getString("assets-path", "../..") + File.separator + "assets";
 		final String themesDirectory = assetsDirectory + File.separator + "themes";
-		final Map<String, String> reverseSkins = new HashMap<>();
+		final Map<String, List<String>> domainsByTheme = new HashMap<>();
 		for (Map.Entry<String, Object> e: skins.entrySet()) {
-			reverseSkins.put((String) e.getValue(), e.getKey());
+			domainsByTheme.computeIfAbsent((String) e.getValue(), k -> new ArrayList<>()).add(e.getKey());
 		}
 		vertx.fileSystem().exists(themesDirectory, event -> {
 			if (event.succeeded() && event.result()) {
@@ -400,13 +400,16 @@ public abstract class BaseServer extends Server {
 					if (themes.succeeded()) {
 						for (String theme : themes.result()) {
 							final String themeName = theme.substring(theme.lastIndexOf(File.separator) + 1);
-							final String domain = reverseSkins.get(themeName);
-							if (domain == null) {
+							final List<String> domains = domainsByTheme.get(themeName);
+							if (domains == null || domains.isEmpty()) {
 								log.debug("Missing domain for theme : " + theme);
 								continue;
 							}
 							final String i18nDirectory = theme + File.separator + "i18n" + File.separator + className;
-							readI18n(domain, i18nDirectory, null, themeName);
+							for (int i = 0; i < domains.size(); i++) {
+								// The theme bundle is registered once, each domain gets its own bundle.
+								readI18n(domains.get(i), i18nDirectory, null, i == 0 ? themeName : null);
+							}
 						}
 					} else {
 						log.error("Error listing themes directory.", themes.cause());

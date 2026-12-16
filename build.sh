@@ -150,6 +150,65 @@ publish() {
   ./edifice publish --clients=true --dry-run=false --service=false  --project-type=entcore $EDIFICE_CLI_DEBUG_OPTION
 }
 
+# Publishes on Nexus too (ENABLING-1461) the npm clients that publish put on npmjs (broker-parent/broker-client/{nest,node}),
+# with the same content, version and tag : nothing is generated nor built again, each package is packed again. Only a version
+# that is on npmjs goes to Nexus (publish may have failed before it), and a version already on Nexus is left as it is.
+# The generated .npmrc routes the scope @edifice.io to npmjs, and the registry of a scope wins over --registry : the archive is
+# published from a directory of its own, outside the workspace, with a configuration that only holds the credentials of Nexus.
+# Temporary : at the cut-over of npmjs (ENABLING-1458), edifice-cli publishes on Nexus and this goes away.
+#   NEXUS_NPM_AUTH   base64 of <user>:<password> of the npm repository of Nexus
+publishNexusNpm() {
+  if [ -z "$NEXUS_NPM_AUTH" ]; then
+    echo "NEXUS_NPM_AUTH is required to publish on Nexus"
+    return 1
+  fi
+  # The tag of edifice publish : the branch that git reports, main => latest
+  local branch tag dir failed=0
+  branch=$(git rev-parse --abbrev-ref HEAD | sed -e "s|origin/||g")
+  tag=$([ "$branch" = "main" ] && echo "latest" || echo "$branch")
+  for dir in broker-parent/broker-client/nest broker-parent/broker-client/node; do
+    if [ ! -f "$dir/package.json" ]; then
+      echo "[publishNexusNpm] $dir was not generated"
+      failed=1
+      continue
+    fi
+    echo "[publishNexusNpm] $dir"
+    docker compose run -T --rm -e NEXUS_NPM_AUTH -e TAG="$tag" -w "/usr/src/maven/$dir" maven sh -s <<'EOF' || failed=1
+set -e
+registry=https://maven.opendigitaleducation.com/repository/npm-edifice/
+name=$(node -p "require('./package.json').name")
+version=$(node -p "require('./package.json').version")
+work=$(mktemp -d)
+trap 'rm -Rf "$work"' EXIT
+: >"$work/.npmrc"
+# npm with a configuration of its own, run from the directory of the archive (no .npmrc of the workspace)
+npmIn() {
+  (cd "$work" && npm --userconfig "$work/.npmrc" --cache "$work/cache" "$@")
+}
+# npmjs may take a little time to show a version that was just published
+found=""
+for try in 1 2 3; do
+  found=$(npmIn view "$name@$version" version --registry https://registry.npmjs.org/ 2>/dev/null || true)
+  if [ -n "$found" ]; then break; fi
+  if [ "$try" != 3 ]; then sleep 20; fi
+done
+if [ -z "$found" ]; then
+  echo "$name@$version is not on npmjs : nothing to publish on Nexus"
+  exit 1
+fi
+# Read anonymously : wrong credentials must not hide a version that is there
+if [ -n "$(npmIn view "$name@$version" version --registry "$registry" 2>/dev/null || true)" ]; then
+  echo "$name@$version is already published on Nexus"
+  exit 0
+fi
+archive=$(npm pack --ignore-scripts --pack-destination "$work" | tail -1)
+printf '%s:_auth=%s\n' "${registry#https:}" "$NEXUS_NPM_AUTH" >"$work/.npmrc"
+npmIn publish "$work/$archive" --registry "$registry" --access public --tag "$TAG" --ignore-scripts
+echo "$name@$version published on Nexus (tag $TAG)"
+EOF
+  done
+  return $failed
+}
 
 if [ ! -e .env ]; then
   init
@@ -174,6 +233,9 @@ do
       ;;
     publish)
       publish
+      ;;
+    publishNexusNpm)
+      publishNexusNpm
       ;;
     *)
       echo "Invalid argument : $param"

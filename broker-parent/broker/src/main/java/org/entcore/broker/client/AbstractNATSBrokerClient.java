@@ -11,6 +11,8 @@ import io.vertx.core.Promise;
 import io.vertx.core.Vertx;
 import io.vertx.core.eventbus.EventBus;
 import io.vertx.core.eventbus.MessageConsumer;
+import io.vertx.core.eventbus.ReplyException;
+import io.vertx.core.eventbus.ReplyFailure;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 import io.vertx.core.logging.Logger;
@@ -516,6 +518,14 @@ public abstract class AbstractNATSBrokerClient implements BrokerClient {
         return msg -> proxifyNatsMessage(msg);
     }
 
+    /**
+     * A failure sent back by the listener (Message.fail) was already logged on its side: its stack only points to
+     * Message.fail. Timeouts and missing handlers stay errors.
+     */
+    static boolean isFailureReportedByListener(Throwable th) {
+        return th instanceof ReplyException && ((ReplyException) th).failureType() == ReplyFailure.RECIPIENT_FAILURE;
+    }
+
     private void proxifyNatsMessage(Message msg) {
         final Promise<Object> promise = Promise.promise();
         final NatsClient natsClient = getNatsClientForSubject(msg.getSubject());
@@ -530,7 +540,11 @@ public abstract class AbstractNATSBrokerClient implements BrokerClient {
                         }
                     })
                     .onFailure(th -> {
-                        log.error("Error calling subject " + msg.getSubject(), th);
+                        if (isFailureReportedByListener(th)) {
+                            log.debug("Listener failed on subject " + msg.getSubject() + " : " + th.getMessage());
+                        } else {
+                            log.error("Error calling subject " + msg.getSubject(), th);
+                        }
                         promise.tryFail(th);
                     });
         } catch (IOException e) {

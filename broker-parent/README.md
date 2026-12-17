@@ -25,17 +25,19 @@ Example :
 ```java
 public interface DirectoryBrokerListener {
 
-  @BrokerListener(subject = "directory.shares.create", proxy = true)
-  CreateSharesResponseDTO createShares(CreateSharesRequestDTO request);
+  @BrokerListener(subject = "directory.group.manual.create", proxy = true)
+  Future<CreateGroupResponseDTO> createManualGroup(CreateGroupRequestDTO request);
 
-  @BrokerListener(subject = "directory.shares.delete", proxy = true)
-  DeleteSharesResponseDTO deleteShares(DeleteSharesRequestDTO request);
+  @BrokerListener(subject = "directory.group.manual.update", proxy = true)
+  Future<UpdateGroupResponseDTO> updateManualGroup(UpdateGroupRequestDTO request);
+
+  // ...
 }
 ```
 
 This will automatically generate the code that will :
-1. listen to the event `directory.shares.create` on the broker
-2. forward all events to the event bus with the same subject (in this case `directory.shares.create` and `directory.shares.delete`)
+1. listen to the events `directory.group.manual.create` and `directory.group.manual.update` on the broker
+2. forward all events to the event bus with the same subject
 3. forward the response to the broker
 
 Typically, an ENT module that want to implement such a listener will do the following :
@@ -44,19 +46,19 @@ Typically, an ENT module that want to implement such a listener will do the foll
 
 import io.vertx.core.Vertx;
 
-public final DirectoryBrokerListenerImpl implements DirectoryBrokerListener {
+public final class DirectoryBrokerListenerImpl implements DirectoryBrokerListener {
   private final Vertx vertx;
   public DirectoryBrokerListenerImpl(final Vertx vertx){
     this.vertx = vertx;
   }
 
   @Override
-  public CreateSharesResponseDTO createShares(CreateSharesRequestDTO request) {
+  public Future<CreateGroupResponseDTO> createManualGroup(CreateGroupRequestDTO request) {
     // Do stuff here
   }
 
   @Override
-  public DeleteSharesResponseDTO deleteShares(DeleteSharesRequestDTO request) {
+  public Future<UpdateGroupResponseDTO> updateManualGroup(UpdateGroupRequestDTO request) {
     // Do stuff here
   }
 }
@@ -65,8 +67,16 @@ public final DirectoryBrokerListenerImpl implements DirectoryBrokerListener {
 @Override
 public void start(final Promise<Void> startPromise) throws Exception {
   super.start(startPromise);
-  BrokerProxyUtils.addBrokerProxy(new DirectoryBrokerListener(vertx));
+  BrokerProxyUtils.addBrokerProxy(new DirectoryBrokerListenerImpl(vertx), vertx);
 }
+```
+
+The real implementation is `entcore/directory/src/main/java/org/entcore/directory/listeners/DirectoryBrokerListenerImpl.java`.
+
+When a subject contains placeholders (e.g. `share.group.upsert.{application}` in `ShareBrokerListener`), pass their values as `AddressParameter`s (as in `edifice_mods/blog`, `Blog.java`):
+
+```java
+BrokerProxyUtils.addBrokerProxy(new ShareBrokerListenerImpl(securedActions, shareService), vertx, new AddressParameter("application", "blog"));
 ```
 
 ### broker-nats
@@ -119,6 +129,8 @@ To add a listener :
 3. Add the request type and response POJO to the `broker-api` module
 
 #### Installation
+
+From the root of the `edifice-entcore-libs` repository (there is no `build.sh` in `broker-parent`):
 
 ```shell
 ./build.sh init

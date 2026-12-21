@@ -6,7 +6,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 /**
  * This class represents a response to a request to find a group by its external ID in the directory.
  * It contains the group information if found, or null if not found.
+ * @deprecated Replaced by the contract io.edifice.directory.v1 of edifice-events-definition (generated DTOs and io.edifice.directory.events.DirectoryBrokerListener).
  */
+@Deprecated
 public class FindGroupByExternalIdResponseDTO {
 
   /**

@@ -7,7 +7,9 @@ import java.util.List;
 
 /**
  * DTO for responding with a list of users in a class with detailed information including INE and relative information
+ * @deprecated Replaced by the contract io.edifice.directory.v1 of edifice-events-definition (generated DTOs and io.edifice.directory.events.DirectoryBrokerListener).
  */
+@Deprecated
 public class GetUserInClassWithParamsResponseDTO {
     private final List<UserProfileDTOInClass> data;
 

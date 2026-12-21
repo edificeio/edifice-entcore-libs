@@ -8,7 +8,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * This class represents a response to a request to create a new group in the directory.
  * It contains the ID of the newly created group.
  * The response is used to inform the client about the result of the creation operation.
+ * @deprecated Replaced by the contract io.edifice.directory.v1 of edifice-events-definition (generated DTOs and io.edifice.directory.events.DirectoryBrokerListener).
  */
+@Deprecated
 public class CreateGroupResponseDTO {
   /**
    * The ID of the newly created group.

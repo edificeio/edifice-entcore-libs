@@ -15,6 +15,10 @@ import java.util.List;
 */
 // Warning: ignoreUnknown only applies to this class. Unknown fields inside the nested DTOs
 // like RelativeDTOClassAdmin will still fail deserialization
+/**
+ * @deprecated Replaced by the contract io.edifice.directory.v1 of edifice-events-definition (generated DTOs and io.edifice.directory.events.DirectoryBrokerListener).
+ */
+@Deprecated
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class UserProfileDTOInClass {
     private final String lastName;

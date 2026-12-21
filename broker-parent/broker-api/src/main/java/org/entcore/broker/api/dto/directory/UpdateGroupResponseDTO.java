@@ -9,7 +9,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * This class represents a response to a request to update a group in the directory.
  * It contains a boolean indicating whether the group was successfully updated or not.
  * The response is used to inform the client about the result of the update operation.
+ * @deprecated Replaced by the contract io.edifice.directory.v1 of edifice-events-definition (generated DTOs and io.edifice.directory.events.DirectoryBrokerListener).
  */
+@Deprecated
 public class UpdateGroupResponseDTO {
   /**
    * A boolean indicating whether the group was successfully updated.

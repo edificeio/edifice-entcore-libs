@@ -7,7 +7,9 @@ import java.beans.Transient;
 
 /**
  * DTO for requesting user information by their ENT IDs.
+ * @deprecated Replaced by the contract io.edifice.directory.v1 of edifice-events-definition (generated DTOs and io.edifice.directory.events.DirectoryBrokerListener).
  */
+@Deprecated
 public class GetUsersByIdsRequestDTO {
     private final List<String> userIds;
 

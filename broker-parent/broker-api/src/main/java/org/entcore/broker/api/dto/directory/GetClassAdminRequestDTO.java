@@ -8,7 +8,9 @@ import java.util.Set;
 
 /**
  * DTO for requesting user by its ENT ID with basic profile information, classes informations and hobbies
+ * @deprecated Replaced by the contract io.edifice.directory.v1 of edifice-events-definition (generated DTOs and io.edifice.directory.events.DirectoryBrokerListener).
  */
+@Deprecated
 public class GetClassAdminRequestDTO {
     private final String userId;
     /** Extra fields to include in the response. */

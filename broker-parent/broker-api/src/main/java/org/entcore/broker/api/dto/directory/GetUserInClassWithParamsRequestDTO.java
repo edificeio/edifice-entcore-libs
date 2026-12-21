@@ -7,7 +7,9 @@ import java.beans.Transient;
 
 /**
  * DTO for requesting user by its ENT ID with basic profile information, classes informations and hobbies
+ * @deprecated Replaced by the contract io.edifice.directory.v1 of edifice-events-definition (generated DTOs and io.edifice.directory.events.DirectoryBrokerListener).
  */
+@Deprecated
 public class GetUserInClassWithParamsRequestDTO {
     private final String classId;
     private final boolean collectRelative;

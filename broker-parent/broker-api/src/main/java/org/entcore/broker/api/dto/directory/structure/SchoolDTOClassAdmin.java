@@ -13,7 +13,9 @@ import java.util.List;
     * It is intended to be a duplicate of the others SchoolDTO as some informations
     * aren't return in the directory.class.admin.by.id subject 
     * and to avoid confusion between the different subjects responses
+ * @deprecated Replaced by the contract io.edifice.directory.v1 of edifice-events-definition (generated DTOs and io.edifice.directory.events.DirectoryBrokerListener).
 */
+@Deprecated
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class SchoolDTOClassAdmin {
     private final List<ClassDTOClassAdmin> classes;

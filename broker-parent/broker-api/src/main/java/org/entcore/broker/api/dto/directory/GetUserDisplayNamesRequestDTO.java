@@ -6,7 +6,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.beans.Transient;
 /**
  * DTO for requesting user display names by their ENT IDs.
+ * @deprecated Replaced by the contract io.edifice.directory.v1 of edifice-events-definition (generated DTOs and io.edifice.directory.events.DirectoryBrokerListener).
  */
+@Deprecated
 public class GetUserDisplayNamesRequestDTO {
     private final List<String> userIds;
 

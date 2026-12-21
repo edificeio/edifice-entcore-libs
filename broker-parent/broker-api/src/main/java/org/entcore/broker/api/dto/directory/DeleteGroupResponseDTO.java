@@ -9,7 +9,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * It contains a boolean indicating whether the group was successfully deleted or not.
  * The response is used to inform the client about the result of the deletion operation.
  * It is typically used in conjunction with the DeleteGroupRequestDTO class, which contains the details of the group to be deleted.
+ * @deprecated Replaced by the contract io.edifice.directory.v1 of edifice-events-definition (generated DTOs and io.edifice.directory.events.DirectoryBrokerListener).
  */
+@Deprecated
 public class DeleteGroupResponseDTO {
   /**
    * A boolean indicating whether the group was successfully deleted.

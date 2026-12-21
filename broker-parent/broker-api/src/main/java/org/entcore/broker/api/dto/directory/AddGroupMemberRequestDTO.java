@@ -8,7 +8,9 @@ import java.beans.Transient;
 /**
  * This class represents a request to add a member to a group in the directory.
  * It contains the group ID, group external ID, and user ID of the member to be added.
+ * @deprecated Replaced by the contract io.edifice.directory.v1 of edifice-events-definition (generated DTOs and io.edifice.directory.events.DirectoryBrokerListener).
  */
+@Deprecated
 public class AddGroupMemberRequestDTO {
   /**
    * The ID of the group to which the member will be added. It can be null if the groupExternalId is provided.

@@ -5,7 +5,9 @@ import org.entcore.broker.api.BrokerListener;
 import org.entcore.broker.api.dto.directory.*;
 /**
  * This interface defines the methods that will be used to listen to events from the directory broker.
+ * @deprecated Replaced by the contract io.edifice.directory.v1 of edifice-events-definition (generated DTOs and io.edifice.directory.events.DirectoryBrokerListener).
  */
+@Deprecated
 public interface DirectoryBrokerListener {
   /**
    * This method is used to create a new manual group in the directory.

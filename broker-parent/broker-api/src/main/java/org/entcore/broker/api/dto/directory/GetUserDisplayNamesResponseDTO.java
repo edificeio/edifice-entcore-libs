@@ -6,7 +6,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * DTO for responding with user display names mapped to their ENT IDs.
+ * @deprecated Replaced by the contract io.edifice.directory.v1 of edifice-events-definition (generated DTOs and io.edifice.directory.events.DirectoryBrokerListener).
  */
+@Deprecated
 public class GetUserDisplayNamesResponseDTO {
     private final Map<String, String> userDisplayNames;
 

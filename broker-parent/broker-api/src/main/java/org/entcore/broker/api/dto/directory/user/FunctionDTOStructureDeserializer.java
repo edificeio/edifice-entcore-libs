@@ -16,7 +16,9 @@ import java.util.List;
  * ["ADMIN_LOCAL", ["759b4e32-ebcc-431c-8164-1171cba67e19"]]
  * or 
  * ["SUPER_ADMIN", null]
+ * @deprecated Replaced by the contract io.edifice.directory.v1 of edifice-events-definition (generated DTOs and io.edifice.directory.events.DirectoryBrokerListener).
  */
+@Deprecated
 public class FunctionDTOStructureDeserializer extends JsonDeserializer<FunctionDTOStructure> {
 
     @Override

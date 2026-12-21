@@ -9,7 +9,9 @@ import java.util.List;
 /**
  * This class represents a request to create a new group in the directory.
  * It contains the external ID, name, class ID, structure ID and optional label of the group to be created.
+ * @deprecated Replaced by the contract io.edifice.directory.v1 of edifice-events-definition (generated DTOs and io.edifice.directory.events.DirectoryBrokerListener).
  */
+@Deprecated
 public class CreateGroupRequestDTO {
   /**
    * The external ID of the group to be created.

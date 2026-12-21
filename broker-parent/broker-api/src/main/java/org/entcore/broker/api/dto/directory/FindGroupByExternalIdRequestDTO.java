@@ -9,7 +9,9 @@ import java.beans.Transient;
  * This class represents a request to find a group by its external ID in the directory.
  * It contains the external ID of the group to be found.
  * The external ID is typically used when integrating with external systems.
+ * @deprecated Replaced by the contract io.edifice.directory.v1 of edifice-events-definition (generated DTOs and io.edifice.directory.events.DirectoryBrokerListener).
  */
+@Deprecated
 public class FindGroupByExternalIdRequestDTO {
   /**
    * The external ID of the group to be found.

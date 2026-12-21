@@ -10,7 +10,9 @@ import java.beans.Transient;
  * It contains the ID and external ID of the group to be deleted.
  * The request is used to inform the server about the group that needs to be deleted.
  * It is typically used in conjunction with the DeleteGroupResponseDTO class, which contains the result of the deletion operation.
+ * @deprecated Replaced by the contract io.edifice.directory.v1 of edifice-events-definition (generated DTOs and io.edifice.directory.events.DirectoryBrokerListener).
  */
+@Deprecated
 public class DeleteGroupRequestDTO {
   /**
    * The ID of the group to be deleted.

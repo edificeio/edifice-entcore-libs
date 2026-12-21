@@ -8,7 +8,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 /**
  * Data Transfer Object for event creation responses.
  * Contains the ID of the created event.
+ * @deprecated Replaced by the contract io.edifice.event.v1 of edifice-events-definition
  */
+@Deprecated
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class CreateEventResponseDTO {
     private final String eventId;

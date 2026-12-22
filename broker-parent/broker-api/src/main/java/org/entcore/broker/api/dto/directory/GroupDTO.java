@@ -6,7 +6,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 /**
  * This class represents a group in the directory.
  * It contains the basic information about a group such as its ID, external ID, name, and display name.
+ * @deprecated Replaced by the contract io.edifice.directory.v1 of edifice-events-definition (generated DTOs and io.edifice.directory.events.DirectoryBrokerListener).
  */
+@Deprecated
 public class GroupDTO {
   /**
    * The ID of the group.

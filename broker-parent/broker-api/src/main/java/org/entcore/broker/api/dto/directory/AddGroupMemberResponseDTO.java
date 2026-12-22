@@ -9,7 +9,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * It contains a boolean indicating whether the member was successfully added or not.
  * The response is used to inform the client about the result of the addition operation.
  * It is typically used in conjunction with the AddGroupMemberRequestDTO class, which contains the details of the member to be added.
+ * @deprecated Replaced by the contract io.edifice.directory.v1 of edifice-events-definition (generated DTOs and io.edifice.directory.events.DirectoryBrokerListener).
  */
+@Deprecated
 public class AddGroupMemberResponseDTO {
   /**
    * A boolean indicating whether the member was successfully added to the group.

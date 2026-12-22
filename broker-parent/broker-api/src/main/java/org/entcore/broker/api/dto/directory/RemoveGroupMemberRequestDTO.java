@@ -10,7 +10,9 @@ import java.beans.Transient;
  * It contains the group ID, group external ID, and user ID of the member to be removed.
  * The request is used to inform the server about the member that needs to be removed from the group.
  * It is typically used in conjunction with the RemoveGroupMemberResponseDTO class, which contains the result of the removal operation.
+ * @deprecated Replaced by the contract io.edifice.directory.v1 of edifice-events-definition (generated DTOs and io.edifice.directory.events.DirectoryBrokerListener).
  */
+@Deprecated
 public class RemoveGroupMemberRequestDTO {
   /**
    * The ID of the group from which the member will be removed.

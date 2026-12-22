@@ -6,7 +6,9 @@ import org.entcore.broker.api.dto.directory.user.UserProfileDTOClassAdmin;
 
 /**
  * DTO for responding with user by its ENT ID with basic profile information, classes informations and hobbies
+ * @deprecated Replaced by the contract io.edifice.directory.v1 of edifice-events-definition (generated DTOs and io.edifice.directory.events.DirectoryBrokerListener).
  */
+@Deprecated
 public class GetClassAdminResponseDTO {
     private final UserProfileDTOClassAdmin data;
 

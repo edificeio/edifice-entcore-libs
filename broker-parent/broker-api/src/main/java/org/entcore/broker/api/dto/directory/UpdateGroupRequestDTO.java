@@ -10,7 +10,9 @@ import java.beans.Transient;
  * It contains the ID, external ID, and name of the group to be updated.
  * The request is used to inform the server about the group that needs to be updated.
  * It is typically used in conjunction with the UpdateGroupResponseDTO class, which contains the result of the update operation.
+ * @deprecated Replaced by the contract io.edifice.directory.v1 of edifice-events-definition (generated DTOs and io.edifice.directory.events.DirectoryBrokerListener).
  */
+@Deprecated
 public class UpdateGroupRequestDTO {
   /**
    * The ID of the group to be updated.

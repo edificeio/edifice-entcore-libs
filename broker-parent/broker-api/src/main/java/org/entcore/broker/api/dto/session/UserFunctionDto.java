@@ -7,7 +7,9 @@ import java.util.List;
 
 /**
  * DTO to represent a function assigned to a user.
+ * @deprecated Replaced by the contract io.edifice.session.v1 of edifice-events-definition (generated DTOs and io.edifice.session.events.SessionBrokerListener).
  */
+@Deprecated
 public class UserFunctionDto {
     private final List<String> scope;
     private final String code;

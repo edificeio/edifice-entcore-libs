@@ -6,7 +6,9 @@ import java.beans.Transient;
 
 /**
  * DTO for the request to refresh every active session of a given user.
+ * @deprecated Replaced by the contract io.edifice.session.v1 of edifice-events-definition (generated DTOs and io.edifice.session.events.SessionBrokerListener).
  */
+@Deprecated
 public class RefreshAllSessionsRequestDTO {
     private final String userId;
 

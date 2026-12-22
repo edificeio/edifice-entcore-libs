@@ -21,7 +21,10 @@ public class RedisSessionManager extends AuthManager {
 			eb.consumer(address, this);
 			logger.info("in start redis session end");
 			startPromise.tryComplete();
-		}).onFailure(ex -> logger.error("Error when start session redis", ex));
+		}).onFailure(ex -> {
+			logger.error("Error when start session redis", ex);
+			startPromise.tryFail(ex);
+		});
 	}
 
 }

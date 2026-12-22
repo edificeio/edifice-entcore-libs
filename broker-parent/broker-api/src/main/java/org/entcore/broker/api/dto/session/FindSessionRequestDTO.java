@@ -12,7 +12,9 @@ import java.util.Map;
  * This class represents a request to find a session.
  * It can contain either a session ID or cookies from which the session ID can be extracted.
  * It also supports headers and query parameters needed for OAuth2/JWT token validation.
+ * @deprecated Replaced by the contract io.edifice.session.v1 of edifice-events-definition (generated DTOs and io.edifice.session.events.SessionBrokerListener).
  */
+@Deprecated
 public class FindSessionRequestDTO {
   /**
    * The ID of the session to be found.

@@ -14,8 +14,14 @@ import io.vertx.ext.unit.Async;
 import io.vertx.ext.unit.TestContext;
 import io.vertx.ext.unit.junit.VertxUnitRunner;
 import static org.entcore.common.http.filter.AppOAuthResourceProvider.getTokenId;
+import org.entcore.common.neo4j.GraphDatabase;
+import org.entcore.common.neo4j.Neo4j;
 import org.entcore.common.session.SessionRecreationRequest;
 import static org.entcore.common.user.UserUtils.SESSION_ADDRESS;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -34,6 +40,7 @@ import java.net.URI;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.UnsupportedEncodingException;
+import java.lang.reflect.Field;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
 import java.util.HashMap;
@@ -219,6 +226,36 @@ public class UserUtilsTest {
             context.assertEquals(1, counterFindSession.get(), "Should heave at least tried to find session once");
             context.assertEquals(0, counterRecreateSession.get(), "Should not have tried to recreate the session");
             context.assertEquals(1, counterOAuthValid.get(), "Should have tried to validate oauth credentials");
+            async.complete();
+        });
+    }
+
+    /**
+     * The theme cookie is set by apps that force their own theme (override-theme) : it must not be used as the user's theme.
+     *
+     * @param context Test context
+     */
+    @Test
+    public void testGetThemeIgnoresThemeCookie(final TestContext context) throws Exception {
+        final Async async = context.async();
+        final GraphDatabase database = mock(GraphDatabase.class);
+        doAnswer(invocation -> {
+            final Handler<JsonObject> handler = invocation.getArgument(2);
+            handler.handle(new JsonObject()
+                    .put("status", "ok")
+                    .put("result", new JsonArray().add(new JsonObject().putNull("theme"))));
+            return null;
+        }).when(database).execute(anyString(), any(JsonObject.class), any());
+        final Field field = Neo4j.class.getDeclaredField("database");
+        field.setAccessible(true);
+        field.set(Neo4j.getInstance(), database);
+
+        final HttpServerRequest request = get("/test").withSession(sessionUser());
+        request.headers().add("Host", "one.test").add("Cookie", "theme=neo");
+        final Map<String, String> hostSkin = new HashMap<>();
+        hostSkin.put("one.test", "one");
+        UserUtils.getTheme(vertx.eventBus(), request, hostSkin, theme -> {
+            context.assertEquals("one", theme);
             async.complete();
         });
     }

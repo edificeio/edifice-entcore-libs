@@ -1547,12 +1547,6 @@ public class UserUtils {
 					}
 				}
 
-				String themeFromCookie = CookieHelper.get("theme", request);
-				if (isNotEmpty(themeFromCookie)) {
-					handler.handle(themeFromCookie);
-					return;
-				}
-
 				String themeFromHost = hostSkin.get(Renders.getHost(request));
 				if (isNotEmpty(themeFromHost)) {
 					handler.handle(themeFromHost);

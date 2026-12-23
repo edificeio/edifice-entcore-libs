@@ -22,6 +22,8 @@ public class HtmlUtils {
         htmlEntities.put("&gt;", ">");
         htmlEntities.put("&amp;", "&");
         htmlEntities.put("&quot;", "\"");
+        htmlEntities.put("&apos;", "'");
+        htmlEntities.put("&#39;", "'");
         htmlEntities.put("&agrave;", "à");
         htmlEntities.put("&Agrave;", "À");
         htmlEntities.put("&acirc;", "â");
@@ -136,6 +138,15 @@ public class HtmlUtils {
             htmlContent = htmlContent.replaceAll(key, htmlEntities.get(key));
         }
         return htmlContent;
+    }
+
+    /**
+     * Remove all html tags, replacing the end of blocks and the br tags by a single new line.
+     * Html entities are left as is.
+     */
+    public static String stripTagsKeepLineBreaks(String htmlContent) {
+        String withLineBreaks = trimToBlank(htmlContent).replaceAll("(?i)<br\\b[^>]*>|</(p|div|li|h[1-6])>", "\n");
+        return stripHtmlTag(withLineBreaks).replaceAll("\\s*\\n\\s*", "\n").trim();
     }
 
     public static String formatSpaces(String content) {

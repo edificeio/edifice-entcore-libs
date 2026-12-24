@@ -148,8 +148,13 @@ publish() {
 
   docker compose run --rm  maven mvn $MVN_OPTS -DrepositoryId=ode-$nexusRepository -DskipTests --settings /var/maven/.m2/settings.xml deploy
   # The Java broker client, which edifice publish --clients deployed before publishing the npm clients on npmjs : the npm
-  # clients are published on Nexus only, by publishNexusNpm (ENABLING-1458)
-  (cd broker-parent/broker-client/quarkus && ./build.sh publish)
+  # clients are published on Nexus only, by publishNexusNpm (ENABLING-1458). Skipped when it was not generated, as edifice
+  # publish did : buildBroker does not generate it
+  if [ -f broker-parent/broker-client/quarkus/pom.xml ]; then
+    (cd broker-parent/broker-client/quarkus && ./build.sh publish)
+  else
+    echo "[publish] no quarkus client in broker-parent/broker-client/quarkus, skipped"
+  fi
 }
 
 # The npm clients published on Nexus by publishNexusNpm

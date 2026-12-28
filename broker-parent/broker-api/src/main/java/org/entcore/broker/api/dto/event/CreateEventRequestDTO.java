@@ -11,7 +11,9 @@ import java.util.Map;
 /**
  * Data Transfer Object for event creation requests.
  * Contains all necessary information to create and store an event.
+ * @deprecated Replaced by the contract io.edifice.event.v1 of edifice-events-definition
  */
+@Deprecated
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class CreateEventRequestDTO {
     private final String eventType;

@@ -8,7 +8,9 @@ import org.entcore.broker.api.dto.event.CreateEventResponseDTO;
 /**
  * Interface defining the methods to listen to events from the event broker.
  * This interface allows storing events via the broker messaging system.
+ * @deprecated Replaced by the contract io.edifice.event.v1 of edifice-events-definition
  */
+@Deprecated
 public interface EventBrokerListener {
 
   /**

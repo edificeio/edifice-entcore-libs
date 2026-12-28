@@ -15,6 +15,10 @@ public class EventHelper {
     private static final Logger logger = LoggerFactory.getLogger(EventHelper.class);
     public static final String ACCESS_EVENT = "ACCESS";
     public static final String CREATE_EVENT = "CREATE";
+    /** module where the access really happened (example Communities for the Wiki) */
+    public static final String ORIGIN_MODULE = "origin_module";
+    /** id of the resource of the origin module through which the access happened */
+    public static final String ORIGIN_RESOURCE_ID = "origin_resource_id";
     private final EventStore store;
 
     public EventHelper(final EventStore aStore) {

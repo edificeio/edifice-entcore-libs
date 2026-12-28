@@ -35,6 +35,7 @@ import io.vertx.pgclient.PgConnectOptions;
 import io.vertx.pgclient.PgPool;
 import io.vertx.sqlclient.PoolOptions;
 import io.vertx.sqlclient.Row;
+import org.entcore.common.events.EventHelper;
 import org.entcore.common.sql.Sql;
 import org.entcore.common.validation.ValidationException;
 
@@ -212,6 +213,8 @@ public class PostgresqlEventStore extends GenericEventStore {
 			event.remove("appName");
 			event.remove("appVersion");
 			event.remove("platformName");
+			event.remove(EventHelper.ORIGIN_MODULE);
+			event.remove(EventHelper.ORIGIN_RESOURCE_ID);
 			e = event;
 			tableName = "events." + eventType.toLowerCase() + "_events";
 		} else if (allowedEvents.isEmpty()) {

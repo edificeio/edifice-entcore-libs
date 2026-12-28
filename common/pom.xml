@@ -95,6 +95,12 @@
             <scope>compile</scope>
         </dependency>
         <dependency>
+            <groupId>io.edifice</groupId>
+            <artifactId>event-vertx-server</artifactId>
+            <version>${edificeEventsVersion}</version>
+            <scope>compile</scope>
+        </dependency>
+        <dependency>
             <groupId>fr.wseduc</groupId>
             <artifactId>mod-zip</artifactId>
             <version>${zipVersion}</version>

@@ -65,7 +65,13 @@ public abstract class TemplatedEmailRenders extends Renders {
         boolean reader, 
         final Handler<String> handler
         ) {
-		processEmailTemplate(request, parameters, template, reader).onSuccess(handler);
+		processEmailTemplate(request, parameters, template, reader).onComplete(ar -> {
+			if (ar.failed()) {
+				log.error("Error processing email template " + template, ar.cause());
+			}
+			// null body => the caller reports the error instead of waiting forever
+			handler.handle(ar.succeeded() ? ar.result() : null);
+		});
     }
 
 	protected Future<String> processEmailTemplate(
@@ -99,7 +105,12 @@ public abstract class TemplatedEmailRenders extends Renders {
 			new JsonObject().put("action", "getTheme"),
 			new DeliveryOptions().setHeaders(request.headers()), 
 			handlerToAsyncHandler( reply -> {
-				promise.complete( String.join(File.separator, config.getString("assets-path", "../.."), "assets", "themes", reply.body().getString("theme")) );
+				final String theme = reply.body().getString("theme");
+				if (theme == null || theme.isEmpty()) {
+					promise.fail("No theme found for the request : " + reply.body().getString("message"));
+				} else {
+					promise.complete( String.join(File.separator, config.getString("assets-path", "../.."), "assets", "themes", theme) );
+				}
 			})
 		);
 		return promise.future();
@@ -116,14 +127,17 @@ public abstract class TemplatedEmailRenders extends Renders {
 						vertx.fileSystem().readDir(i18nDirectory, asyncResult -> {
 							if (asyncResult.succeeded()) {
 								readI18nTimeline(asyncResult.result())
-								.onSuccess( themeKV -> promise.complete(themeKV) );
+								.onComplete( themeKV -> promise.complete(themeKV.succeeded() ? themeKV.result() : null) );
 							} else {
 								log.error("Error loading assets at "+i18nDirectory, asyncResult.cause());
 								promise.complete(null);
 							}
 						});
-					} else if (ar.failed()) {
-						log.error("Error loading assets at "+i18nDirectory, ar.cause());
+					} else {
+						// Missing directory (theme without Timeline i18n) : the default values are used.
+						if (ar.failed()) {
+							log.error("Error loading assets at "+i18nDirectory, ar.cause());
+						}
 						promise.complete(null);
 					}
 				});
@@ -163,6 +177,10 @@ public abstract class TemplatedEmailRenders extends Renders {
 	protected Future<Map<String, JsonObject>> readI18nTimeline(List<String> filePaths) {
 		Promise<Map<String, JsonObject>> promise = Promise.promise();
 		final Map<String, JsonObject> themeKV = new HashMap<String, JsonObject>();
+		if (filePaths == null || filePaths.isEmpty()) {
+			promise.complete(themeKV);
+			return promise.future();
+		}
 		final AtomicInteger count = new AtomicInteger(filePaths.size());
 		for(final String path : filePaths) {
 			vertx.fileSystem().props(path, new Handler<AsyncResult<FileProps>>() {
@@ -172,8 +190,13 @@ public abstract class TemplatedEmailRenders extends Renders {
 						final String k = new File(path).getName().split("\\.")[0];
 						vertx.fileSystem().readFile(path, ar2 -> {
 							if (ar2.succeeded()) {
-								JsonObject jo = new JsonObject(ar2.result().toString("UTF-8"));
-								themeKV.put(k, jo);
+								try {
+									themeKV.put(k, new JsonObject(ar2.result().toString("UTF-8")));
+								} catch (RuntimeException e) {
+									log.error("Invalid i18n file " + path, e);
+								}
+							} else {
+								log.error("Error reading i18n file " + path, ar2.cause());
 							}
 							if (count.decrementAndGet() == 0) {
 								promise.complete(themeKV);

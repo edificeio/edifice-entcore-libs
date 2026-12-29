@@ -213,11 +213,13 @@ publishNexusNpm() {
     return 1
   fi
   # The tag of edifice publish : GIT_BRANCH first (Jenkins checks out a detached HEAD), then the branch of git,
-  # main or master => latest
+  # main or master => latest, a name npm reads as a semver range (6.17.x, v6, ~6.17...) => branch-<name>
+  # (edifice-cli : utils.GetNpmTagFromBranch)
   local branch tag dir failed=0
   branch=$(echo "${GIT_BRANCH:-$(git rev-parse --abbrev-ref HEAD)}" | sed -e "s|origin/||g")
   case "$branch" in
     main|master) tag=latest ;;
+    x|X|'*'|[vV][xX*]|[0-9]*|[vV][0-9]*|[xX*].*|[vV][xX*].*|[\<\>=~^]*) tag=branch-$branch ;;
     *) tag=$branch ;;
   esac
   if [ -z "$tag" ] || [ "$tag" = "HEAD" ]; then

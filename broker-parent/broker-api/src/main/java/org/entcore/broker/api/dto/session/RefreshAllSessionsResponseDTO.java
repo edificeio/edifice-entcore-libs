@@ -7,7 +7,9 @@ import java.util.List;
 
 /**
  * DTO for the response of a refresh-all-sessions request.
+ * @deprecated Replaced by the contract io.edifice.session.v1 of edifice-events-definition (generated DTOs and io.edifice.session.events.SessionBrokerListener).
  */
+@Deprecated
 public class RefreshAllSessionsResponseDTO {
     private final List<String> sessionIds;
 

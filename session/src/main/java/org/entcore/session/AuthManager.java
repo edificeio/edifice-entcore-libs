@@ -31,7 +31,6 @@ import io.vertx.core.json.JsonObject;
 import io.vertx.core.logging.Logger;
 import io.vertx.core.logging.LoggerFactory;
 import org.apache.commons.lang3.tuple.Pair;
-import org.entcore.broker.api.utils.BrokerProxyUtils;
 import org.entcore.common.cache.CacheService;
 import org.entcore.common.neo4j.Neo4j;
 import org.entcore.common.redis.Redis;
@@ -78,9 +77,6 @@ public class AuthManager extends BusModBase implements Handler<Message<JsonObjec
 	}
 
 	public Future<Void> initSession(Map<String, Object> sessionMap) {
-		if(config.getBoolean("broker-session-listener", true)) {
-			BrokerProxyUtils.addBrokerProxy(new SessionBrokerListenerImpl(this), vertx);
-		}
         final JsonObject neo4jConfig = (JsonObject) sessionMap.get("neo4jConfig");
 		neo4j = Neo4j.getInstance();
 		neo4j.init(vertx, neo4jConfig);
@@ -118,7 +114,12 @@ public class AuthManager extends BusModBase implements Handler<Message<JsonObjec
 		final String address = getOptionalStringConfig("address", "wse.session");
 		eb.localConsumer(address, this);
 
-		return Future.succeededFuture();
+		if(!config.getBoolean("broker-session-listener", true)) {
+			return Future.succeededFuture();
+		}
+		// add the session broker listener: the verticle does not start without it
+		return new SessionBrokerListenerImpl(this).start()
+				.onFailure(e -> log.error("Failed to start the session broker listener", e));
 	}
 
 	public void setNeo4j(Neo4j neo4j) {

@@ -12,7 +12,9 @@ import org.entcore.broker.api.dto.session.RefreshSessionResponseDTO;
 
 /**
  * This interface defines the methods that will be used to listen to events from the session broker.
+ * @deprecated Replaced by the contract io.edifice.session.v1 of edifice-events-definition (generated DTOs and io.edifice.session.events.SessionBrokerListener).
  */
+@Deprecated
 public interface SessionBrokerListener {
 
   /**

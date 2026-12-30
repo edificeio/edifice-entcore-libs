@@ -9,7 +9,9 @@ import java.util.List;
  * This class represents a user session.
  * It contains comprehensive user information including personal details,
  * authorization data, and associated groups, classes, and structures.
+ * @deprecated Replaced by the contract io.edifice.session.v1 of edifice-events-definition (generated DTOs and io.edifice.session.events.SessionBrokerListener).
  */
+@Deprecated
 public class SessionDto {
     /**
      * The internal user ID.

@@ -3,6 +3,7 @@
 package org.entcore.broker.api.dto.session;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
@@ -24,11 +25,28 @@ public class FindSessionResponseDTO {
    */
   private final List<String> cookies;
 
+  /**
+   * The application authenticated by HTTP Basic, which has no session.
+   * Null when a user is authenticated. The caller must check that its scopes allow the request.
+   */
+  private final ClientDto client;
+
   @JsonCreator
   public FindSessionResponseDTO(@JsonProperty("session") SessionDto session,
-                                @JsonProperty("cookies") List<String> cookies) {
+                                @JsonProperty("cookies") List<String> cookies,
+                                @JsonProperty("client") ClientDto client) {
     this.session = session;
     this.cookies = cookies;
+    this.client = client;
+  }
+
+  /**
+   * Constructor for the session of a user.
+   * @param session the session object
+   * @param cookies the cookies to be set on the client
+   */
+  public FindSessionResponseDTO(SessionDto session, List<String> cookies) {
+    this(session, cookies, null);
   }
 
   /**
@@ -36,8 +54,7 @@ public class FindSessionResponseDTO {
    * @param session the session object
    */
   public FindSessionResponseDTO(SessionDto session) {
-    this.session = session;
-    this.cookies = null;
+    this(session, null, null);
   }
 
   /**
@@ -53,4 +70,13 @@ public class FindSessionResponseDTO {
    * @return The list of cookie header values, or null if no cookies were set.
    */
   public List<String> getCookies() { return cookies; }
+
+  /**
+   * Gets the application authenticated by HTTP Basic. Left out of the JSON when null, so that the
+   * response sent for a user is unchanged.
+   *
+   * @return The application, or null when a user is authenticated.
+   */
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  public ClientDto getClient() { return client; }
 }

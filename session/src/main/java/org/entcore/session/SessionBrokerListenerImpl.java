@@ -27,6 +27,7 @@ import io.vertx.core.logging.Logger;
 import io.vertx.core.logging.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -69,6 +70,7 @@ public class SessionBrokerListenerImpl implements SessionBrokerListener {
      * - JWT token (from headers or query params)
      * - OAuth Bearer token
      * - Cookie-based session
+     * - HTTP Basic, for an application: the response holds the application and its scopes, without session
      * 
      * @param request The request containing authentication information
      * @return A Future containing the session response or an error
@@ -165,7 +167,9 @@ public class SessionBrokerListenerImpl implements SessionBrokerListener {
         
         // Use the filter to check if the request can access
         userAuth.canAccess(secureRequest, canAccess -> {
-            if (Boolean.TRUE.equals(canAccess)) {
+            if (Boolean.TRUE.equals(canAccess) && "Basic".equals(secureRequest.getAttribute("authorization_type"))) {
+                promise.complete(new FindSessionResponseDTO(null, null, clientFrom(secureRequest)));
+            } else if (Boolean.TRUE.equals(canAccess)) {
                 // Authentication successful, get the session
                 UserUtils.getUserInfos(authManager.getVertx().eventBus(), secureRequest, userInfos -> {
                     if (userInfos != null) {
@@ -188,6 +192,13 @@ public class SessionBrokerListenerImpl implements SessionBrokerListener {
         });
         
         return promise.future();
+    }
+
+    /** Reads the application that BasicFilter has authenticated: its scopes are joined with spaces. */
+    private ClientDto clientFrom(final SecureHttpServerRequest secureRequest) {
+        return new ClientDto(
+            secureRequest.getAttribute("client_id"),
+            Arrays.asList(secureRequest.getAttribute("scope").trim().split("\\s+")));
     }
 
     /**

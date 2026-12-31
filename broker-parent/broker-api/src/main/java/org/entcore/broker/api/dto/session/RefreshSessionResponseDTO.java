@@ -5,7 +5,10 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * DTO for the session refresh (recreate) response.
+ *
+ * @deprecated Use {@code io.edifice.session.v1.RefreshSessionResponse} of {@code io.edifice:session-vertx-api} instead (contracts of edifice-events-definition).
  */
+@Deprecated
 public class RefreshSessionResponseDTO {
     private final String sessionId;
 

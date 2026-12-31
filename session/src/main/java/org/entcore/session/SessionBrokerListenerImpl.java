@@ -2,6 +2,8 @@ package org.entcore.session;
 
 import fr.wseduc.webutils.request.filter.UserAuthFilter;
 import fr.wseduc.webutils.security.SecureHttpServerRequest;
+import io.edifice.session.events.SessionBrokerListener;
+import io.edifice.session.v1.*;
 import io.vertx.core.Future;
 import io.vertx.core.MultiMap;
 import io.vertx.core.Promise;
@@ -10,8 +12,7 @@ import io.vertx.core.json.JsonObject;
 import io.vertx.core.logging.Logger;
 import io.vertx.core.logging.LoggerFactory;
 import io.vertx.core.shareddata.LocalMap;
-import org.entcore.broker.api.dto.session.*;
-import org.entcore.broker.proxy.SessionBrokerListener;
+import org.apache.commons.lang3.StringUtils;
 import org.entcore.common.events.EventStore;
 import org.entcore.common.events.EventStoreFactory;
 import org.entcore.common.http.BasicFilter;
@@ -23,8 +24,6 @@ import org.entcore.common.session.SessionRecreationRequest;
 import org.entcore.common.http.response.JsonHttpResponse;
 import org.entcore.common.user.UserInfos;
 import org.entcore.common.user.UserUtils;
-import io.vertx.core.logging.Logger;
-import io.vertx.core.logging.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -33,14 +32,13 @@ import java.util.Map;
 import java.util.Optional;
 
 import io.vertx.core.http.HttpServerResponse;
-import org.entcore.common.session.SessionRecreationRequest;
 
 /**
- * Implementation of the SessionBrokerListener interface.
+ * Implementation of the SessionService contract.
  * This class handles session management operations received through the message broker.
  * It uses AuthManager directly and utility methods from UserUtils.
  */
-public class SessionBrokerListenerImpl implements SessionBrokerListener {
+public class SessionBrokerListenerImpl extends SessionBrokerListener {
     
     private static final Logger log = LoggerFactory.getLogger(SessionBrokerListenerImpl.class);
     private final AuthManager authManager;
@@ -52,6 +50,7 @@ public class SessionBrokerListenerImpl implements SessionBrokerListener {
      * @param authManager The AuthManager instance for session operations
      */
     public SessionBrokerListenerImpl(AuthManager authManager) {
+        super(authManager.getVertx());
         this.authManager = authManager;
         final Vertx vertx = authManager.getVertx();
         this.serverConfig = authManager.getVertx().sharedData().getLocalMap("server");
@@ -74,11 +73,11 @@ public class SessionBrokerListenerImpl implements SessionBrokerListener {
      * @return A Future containing the session response or an error
      */
     @Override
-    public Future<FindSessionResponseDTO> findSession(FindSessionRequestDTO request) {
+    protected Future<FindSessionResponse> onFindSession(FindSessionRequest request) {
         // Validate the request
-        if (request == null || !request.isValid()) {
-            log.error("Invalid findSession request: request is null or invalid {}", request);
-            return Future.failedFuture("request.parameters.invalid");
+        if (!isValid(request)) {
+            log.error("Invalid findSession request: no sessionId, cookies, headers nor params");
+            return invalidRequest();
         }
         
         // Direct sessionId check first (highest priority)
@@ -94,13 +93,13 @@ public class SessionBrokerListenerImpl implements SessionBrokerListener {
     }
 
     /**
-     * Creates a SecureHttpServerRequest from the FindSessionRequestDTO
+     * Creates a SecureHttpServerRequest from the FindSessionRequest
      * This encapsulates all HTTP request simulation logic
      * 
-     * @param request The FindSessionRequestDTO with authentication data
+     * @param request The FindSessionRequest with authentication data
      * @return A SecureHttpServerRequest that can be used with filters
      */
-    private SecureHttpServerRequest createSecureRequest(FindSessionRequestDTO request) {
+    private SecureHttpServerRequest createSecureRequest(final FindSessionRequest request) {
         final JsonObject jsonRequest = new JsonObject();
         final MultiMap headers = MultiMap.caseInsensitiveMultiMap();
         
@@ -136,7 +135,7 @@ public class SessionBrokerListenerImpl implements SessionBrokerListener {
      * @param pathPrefix The path prefix for OAuth scope verification
      * @return A Future with the session response or error
      */
-    private Future<FindSessionResponseDTO> getSessionWithFilter(SecureHttpServerRequest secureRequest, String pathPrefix) {
+    private Future<FindSessionResponse> getSessionWithFilter(SecureHttpServerRequest secureRequest, String pathPrefix) {
         // Initialize the filter with all required components
         final Optional<Object> oauthCache = Optional.ofNullable(serverConfig.get("oauthCache"));
         final Optional<JsonObject> oauthConfigJson = oauthCache.map(e-> new JsonObject((String)e));
@@ -161,7 +160,7 @@ public class SessionBrokerListenerImpl implements SessionBrokerListener {
             authManager.config()
         );
         
-        final Promise<FindSessionResponseDTO> promise = Promise.promise();
+        final Promise<FindSessionResponse> promise = Promise.promise();
         
         // Use the filter to check if the request can access
         userAuth.canAccess(secureRequest, canAccess -> {
@@ -170,12 +169,12 @@ public class SessionBrokerListenerImpl implements SessionBrokerListener {
                 UserUtils.getUserInfos(authManager.getVertx().eventBus(), secureRequest, userInfos -> {
                     if (userInfos != null) {
                         final String sessionId = UserUtils.getSessionId(secureRequest).orElse(null);
-                        final SessionDto sessionDto = fromUserInfos(userInfos, sessionId);
+                        final Session session = fromUserInfos(userInfos, sessionId);
 
                         // Extract cookies from the response if it's a JsonHttpResponse
                         final List<String> cookies = extractCookies(secureRequest);
 
-                        promise.complete(new FindSessionResponseDTO(sessionDto, cookies));
+                        promise.complete(new FindSessionResponseBuilder().withSession(session).withCookies(cookies).build());
                     } else {
                         log.warn("Failed to convert session data to UserInfos");
                         promise.fail("session.conversion.error");
@@ -218,17 +217,17 @@ public class SessionBrokerListenerImpl implements SessionBrokerListener {
     /**
      * Gets a session directly by its ID
      */
-    private Future<FindSessionResponseDTO> getSessionById(String sessionId) {
+    private Future<FindSessionResponse> getSessionById(String sessionId) {
         log.debug("Getting session with direct sessionId: {}", sessionId);
-        final Promise<FindSessionResponseDTO> promise = Promise.promise();
+        final Promise<FindSessionResponse> promise = Promise.promise();
         
         authManager.findBySessionId(sessionId).onComplete(ar -> {
             if (ar.succeeded() && ar.result() != null) {
                 try {
                     final UserInfos userInfos = UserUtils.sessionToUserInfos(ar.result());
                     if (userInfos != null) {
-                        SessionDto sessionDto = fromUserInfos(userInfos, sessionId);
-                        promise.complete(new FindSessionResponseDTO(sessionDto));
+                        final Session session = fromUserInfos(userInfos, sessionId);
+                        promise.complete(new FindSessionResponseBuilder().withSession(session).build());
                     } else {
                         promise.fail("invalid.session.data");
                     }
@@ -245,40 +244,41 @@ public class SessionBrokerListenerImpl implements SessionBrokerListener {
     }
 
     /**
-     * Creates a new SessionDto instance from a UserInfos object.
-     * This method converts the user information from the common model to the broker API DTO format.
+     * Creates a new Session instance from a UserInfos object.
+     * This method converts the user information from the common model to the format of the contract.
      *
      * @param userInfos The UserInfos object containing user data
-     * @return A new SessionDto instance with data from the UserInfos object, or null if input is null
+     * @return A new Session instance with data from the UserInfos object, or null if input is null
      */
-    private SessionDto fromUserInfos(final UserInfos userInfos, final String sessionId) {
+    private Session fromUserInfos(final UserInfos userInfos, final String sessionId) {
         if (userInfos == null) {
             return null;
         }
 
         // Convert authorized actions if present
-        final List<ActionDto> actionDtos = new ArrayList<>();
+        final List<SessionAction> actions = new ArrayList<>();
         if (userInfos.getAuthorizedActions() != null) {
             for (Object actionObj : userInfos.getAuthorizedActions()) {
                 if (actionObj instanceof UserInfos.Action) {
                     final UserInfos.Action action = (UserInfos.Action) actionObj;
-                    actionDtos.add(new ActionDto(
-                      action.getName(),
-                      action.getDisplayName(),
-                      action.getType()));
+                    actions.add(new SessionActionBuilder()
+                            .withName(action.getName())
+                            .withDisplayName(action.getDisplayName())
+                            .withType(action.getType())
+                            .build());
                 } else if (actionObj instanceof JsonObject) {
                     final JsonObject action = (JsonObject) actionObj;
-                    actionDtos.add(new ActionDto(
-                            action.getString("name"),
-                            action.getString("displayName"),
-                            action.getString("type")
-                    ));
+                    actions.add(new SessionActionBuilder()
+                            .withName(action.getString("name"))
+                            .withDisplayName(action.getString("displayName"))
+                            .withType(action.getString("type"))
+                            .build());
                 }
             }
         }
 
         // Convert classes - optimized version using a single loop
-        final List<ClassDto> classDtos = new ArrayList<>();
+        final List<SessionClass> classes = new ArrayList<>();
         if (userInfos.getClasses() != null) {
             final List<String> classNames = userInfos.getRealClassNames(); // May be null
             for (int i = 0; i < userInfos.getClasses().size(); i++) {
@@ -290,20 +290,20 @@ public class SessionBrokerListenerImpl implements SessionBrokerListener {
                     className = classNames.get(i);
                 }
                 
-                classDtos.add(new ClassDto(classId, className));
+                classes.add(new SessionClassBuilder().withId(classId).withName(className).build());
             }
         }
 
         // Convert groups
-        final List<GroupDto> groupDtos = new ArrayList<>();
+        final List<SessionGroup> groups = new ArrayList<>();
         if (userInfos.getGroupsIds() != null) {
             for (String groupId : userInfos.getGroupsIds()) {
-                groupDtos.add(new GroupDto(groupId, null));
+                groups.add(new SessionGroupBuilder().withId(groupId).build());
             }
         }
 
         // Convert structures - using the same optimization pattern
-        final List<StructureDto> structureDtos = new ArrayList<>();
+        final List<SessionStructure> structures = new ArrayList<>();
         if (userInfos.getStructures() != null) {
             final List<String> structureNames = userInfos.getStructureNames(); // May be null
             for (int i = 0; i < userInfos.getStructures().size(); i++) {
@@ -315,46 +315,46 @@ public class SessionBrokerListenerImpl implements SessionBrokerListener {
                     structureName = structureNames.get(i);
                 }
                 
-                structureDtos.add(new StructureDto(structureId, structureName));
+                structures.add(new SessionStructureBuilder().withId(structureId).withName(structureName).build());
             }
         }
 
         // Convert functions
-        final List<UserFunctionDto> functionDtos = new ArrayList<>();
+        final List<SessionUserFunction> functions = new ArrayList<>();
         if (userInfos.getFunctions() != null) {
             for (Map.Entry<String, UserInfos.Function> entry : userInfos.getFunctions().entrySet()) {
                 UserInfos.Function function = entry.getValue();
-                functionDtos.add(new UserFunctionDto(
-                    function.getScope(),
-                    function.getCode()
-                ));
+                functions.add(new SessionUserFunctionBuilder()
+                    .withScope(function.getScope())
+                    .withCode(function.getCode())
+                    .build());
             }
         }
 
         // Determine if user is a super admin using UserUtils
         boolean isSuperAdmin = UserUtils.isSuperAdmin(userInfos);
 
-        // Create and return the SessionDto
-        return new SessionDto(
-                sessionId,
-                userInfos.getUserId(),
-                userInfos.getExternalId(),
-                userInfos.getFirstName(),
-                userInfos.getLastName(),
-                userInfos.getUsername(),
-                userInfos.getBirthDate(),
-                userInfos.getLevel(),
-                userInfos.getType(),
-                userInfos.getLogin(),
-                userInfos.getEmail(),
-                userInfos.getMobile(),
-                actionDtos,
-                classDtos,
-                groupDtos,
-                structureDtos,
-                functionDtos,
-                isSuperAdmin
-        );
+        // Create and return the Session
+        return new SessionBuilder()
+                .withSessionId(sessionId)
+                .withUserId(userInfos.getUserId())
+                .withExternalId(userInfos.getExternalId())
+                .withFirstName(userInfos.getFirstName())
+                .withLastName(userInfos.getLastName())
+                .withUsername(userInfos.getUsername())
+                .withBirthDate(userInfos.getBirthDate())
+                .withLevel(userInfos.getLevel())
+                .withType(userInfos.getType())
+                .withLogin(userInfos.getLogin())
+                .withEmail(userInfos.getEmail())
+                .withMobile(userInfos.getMobile())
+                .withAuthorizedActions(actions)
+                .withClasses(classes)
+                .withGroups(groups)
+                .withStructures(structures)
+                .withFunctions(functions)
+                .withSuperAdmin(isSuperAdmin)
+                .build();
     }
 
     /**
@@ -365,9 +365,9 @@ public class SessionBrokerListenerImpl implements SessionBrokerListener {
      * @return A Future containing the response of the refresh operation
      */
     @Override
-    public Future<RefreshSessionResponseDTO> refreshSession(RefreshSessionRequestDTO request) {
-        if (request == null || !request.isValid()) {
-            return Future.failedFuture("request.parameters.invalid");
+    protected Future<RefreshSessionResponse> onRefreshSession(RefreshSessionRequest request) {
+        if (request == null || StringUtils.isEmpty(request.getUserId()) || StringUtils.isEmpty(request.getSessionId())) {
+            return invalidRequest();
         }
         // Build the SessionRecreationRequest
         final SessionRecreationRequest recreationRequest =
@@ -377,7 +377,7 @@ public class SessionBrokerListenerImpl implements SessionBrokerListener {
                 request.isRefreshOnly()
             );
         return authManager.recreateSession(recreationRequest)
-            .map(session -> new RefreshSessionResponseDTO(session.getString("_id")));
+            .map(session -> new RefreshSessionResponseBuilder().withSessionId(session.getString("_id")).build());
     }
 
     /**
@@ -388,11 +388,25 @@ public class SessionBrokerListenerImpl implements SessionBrokerListener {
      * @return A Future containing the ids of the refreshed sessions
      */
     @Override
-    public Future<RefreshAllSessionsResponseDTO> refreshAllSessions(RefreshAllSessionsRequestDTO request) {
-        if (request == null || !request.isValid()) {
-            return Future.failedFuture("request.parameters.invalid");
+    protected Future<RefreshAllSessionsResponse> onRefreshAllSessions(RefreshAllSessionsRequest request) {
+        if (request == null || StringUtils.isEmpty(request.getUserId())) {
+            return invalidRequest();
         }
         return authManager.refreshAllSessions(request.getUserId())
-            .map(RefreshAllSessionsResponseDTO::new);
+            .map(sessionIds -> new RefreshAllSessionsResponseBuilder().withSessionIds(sessionIds).build());
+    }
+
+    /**
+     * A session can be searched by its id or by any authentication data of the original request.
+     */
+    private static boolean isValid(final FindSessionRequest request) {
+        return request != null && (StringUtils.isNotBlank(request.getSessionId())
+            || StringUtils.isNotBlank(request.getCookies())
+            || (request.getHeaders() != null && !request.getHeaders().isEmpty())
+            || (request.getParams() != null && !request.getParams().isEmpty()));
+    }
+
+    private static <T> Future<T> invalidRequest() {
+        return Future.failedFuture(new IllegalArgumentException("request.parameters.invalid"));
     }
 }

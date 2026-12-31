@@ -6,7 +6,10 @@ import java.beans.Transient;
 
 /**
  * DTO for the request to refresh every active session of a given user.
+ *
+ * @deprecated Use {@code io.edifice.session.v1.RefreshAllSessionsRequest} of {@code io.edifice:session-vertx-api} instead (contracts of edifice-events-definition).
  */
+@Deprecated
 public class RefreshAllSessionsRequestDTO {
     private final String userId;
 

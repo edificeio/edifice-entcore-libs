@@ -6,7 +6,10 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 /**
  * This class represents an action that can be performed by a user.
  * It contains information about the type, name, and display name of the action.
+ *
+ * @deprecated Use {@code io.edifice.session.v1.SessionAction} of {@code io.edifice:session-vertx-api} instead (contracts of edifice-events-definition).
  */
+@Deprecated
 public class ActionDto {
     /**
      * The type of the action.

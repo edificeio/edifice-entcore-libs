@@ -6,7 +6,10 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 /**
  * This class represents an educational structure such as a school.
  * It contains the unique identifier and name of the structure.
+ *
+ * @deprecated Use {@code io.edifice.session.v1.SessionStructure} of {@code io.edifice:session-vertx-api} instead (contracts of edifice-events-definition).
  */
+@Deprecated
 public class StructureDto {
     /**
      * The ID of the structure.

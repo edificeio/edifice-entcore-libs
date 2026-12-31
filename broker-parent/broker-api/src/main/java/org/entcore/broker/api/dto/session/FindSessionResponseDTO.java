@@ -10,7 +10,10 @@ import java.util.List;
  * This class represents a response containing session information.
  * It includes the session details encapsulated in a SessionDto object.
  * The session object contains information about the session such as its ID, name, and associated actions.
+ *
+ * @deprecated Use {@code io.edifice.session.v1.FindSessionResponse} of {@code io.edifice:session-vertx-api} instead (contracts of edifice-events-definition).
  */
+@Deprecated
 public class FindSessionResponseDTO {
   /**
    * The session object.

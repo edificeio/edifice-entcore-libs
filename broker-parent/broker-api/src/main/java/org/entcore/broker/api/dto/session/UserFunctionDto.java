@@ -7,7 +7,10 @@ import java.util.List;
 
 /**
  * DTO to represent a function assigned to a user.
+ *
+ * @deprecated Use {@code io.edifice.session.v1.SessionUserFunction} of {@code io.edifice:session-vertx-api} instead (contracts of edifice-events-definition).
  */
+@Deprecated
 public class UserFunctionDto {
     private final List<String> scope;
     private final String code;

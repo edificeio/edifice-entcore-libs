@@ -6,7 +6,10 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 /**
  * This class represents a school class.
  * It contains the unique identifier and name of the class.
+ *
+ * @deprecated Use {@code io.edifice.session.v1.SessionClass} of {@code io.edifice:session-vertx-api} instead (contracts of edifice-events-definition).
  */
+@Deprecated
 public class ClassDto {
     /**
      * The ID of the class.

@@ -31,7 +31,6 @@ import io.vertx.core.json.JsonObject;
 import io.vertx.core.logging.Logger;
 import io.vertx.core.logging.LoggerFactory;
 import org.apache.commons.lang3.tuple.Pair;
-import org.entcore.broker.api.utils.BrokerProxyUtils;
 import org.entcore.common.cache.CacheService;
 import org.entcore.common.neo4j.Neo4j;
 import org.entcore.common.redis.Redis;
@@ -61,6 +60,7 @@ public class AuthManager extends BusModBase implements Handler<Message<JsonObjec
 	protected CacheService OAuthCacheService;
 	protected Boolean cluster;
 	protected boolean xsrfOnAuth;
+	private SessionBrokerListenerImpl brokerListener;
 
 	public void start(Promise<Void> startPromise) {
 		super.start();
@@ -78,8 +78,12 @@ public class AuthManager extends BusModBase implements Handler<Message<JsonObjec
 	}
 
 	public Future<Void> initSession(Map<String, Object> sessionMap) {
+		final Future<Void> brokerListenerStarted;
 		if(config.getBoolean("broker-session-listener", true)) {
-			BrokerProxyUtils.addBrokerProxy(new SessionBrokerListenerImpl(this), vertx);
+			brokerListener = new SessionBrokerListenerImpl(this);
+			brokerListenerStarted = brokerListener.start();
+		} else {
+			brokerListenerStarted = Future.succeededFuture();
 		}
         final JsonObject neo4jConfig = (JsonObject) sessionMap.get("neo4jConfig");
 		neo4j = Neo4j.getInstance();
@@ -114,7 +118,15 @@ public class AuthManager extends BusModBase implements Handler<Message<JsonObjec
 		final String address = getOptionalStringConfig("address", "wse.session");
 		eb.localConsumer(address, this);
 
-		return Future.succeededFuture();
+		return brokerListenerStarted;
+	}
+
+	@Override
+	public void stop() throws Exception {
+		if (brokerListener != null) {
+			brokerListener.stop();
+		}
+		super.stop();
 	}
 
 	public void setNeo4j(Neo4j neo4j) {

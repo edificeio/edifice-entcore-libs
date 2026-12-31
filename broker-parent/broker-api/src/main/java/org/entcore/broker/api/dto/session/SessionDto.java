@@ -9,7 +9,10 @@ import java.util.List;
  * This class represents a user session.
  * It contains comprehensive user information including personal details,
  * authorization data, and associated groups, classes, and structures.
+ *
+ * @deprecated Use {@code io.edifice.session.v1.Session} of {@code io.edifice:session-vertx-api} instead (contracts of edifice-events-definition).
  */
+@Deprecated
 public class SessionDto {
     /**
      * The internal user ID.

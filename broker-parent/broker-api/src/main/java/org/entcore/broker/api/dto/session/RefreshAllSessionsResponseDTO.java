@@ -7,7 +7,10 @@ import java.util.List;
 
 /**
  * DTO for the response of a refresh-all-sessions request.
+ *
+ * @deprecated Use {@code io.edifice.session.v1.RefreshAllSessionsResponse} of {@code io.edifice:session-vertx-api} instead (contracts of edifice-events-definition).
  */
+@Deprecated
 public class RefreshAllSessionsResponseDTO {
     private final List<String> sessionIds;
 

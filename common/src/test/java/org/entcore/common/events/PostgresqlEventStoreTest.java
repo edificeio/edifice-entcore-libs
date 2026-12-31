@@ -42,7 +42,6 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import io.vertx.core.Vertx;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
-import io.vertx.core.shareddata.LocalMap;
 import io.vertx.ext.unit.Async;
 import io.vertx.ext.unit.TestContext;
 import io.vertx.ext.unit.junit.VertxUnitRunner;
@@ -71,7 +70,9 @@ public class PostgresqlEventStoreTest {
             context.assertTrue(res.succeeded());
             res.result().query("CREATE SCHEMA events").execute(resSch -> {
                 context.assertTrue(resSch.succeeded());
-                res.result().query("CREATE TABLE events.login_events(id VARCHAR(36) PRIMARY KEY)").execute(resSql -> {
+                res.result().query("CREATE TABLE events.login_events(id VARCHAR(36) PRIMARY KEY); " +
+                        "CREATE TABLE events.create_events(id VARCHAR(36) PRIMARY KEY, event_type VARCHAR(64), " +
+                        "date TIMESTAMP, platform_id VARCHAR(36), module VARCHAR(64), resource_type VARCHAR(64))").execute(resSql -> {
                     context.assertTrue(resSql.succeeded());
                     async.complete();
                 });
@@ -83,8 +84,9 @@ public class PostgresqlEventStoreTest {
     public void setUp(TestContext context) {
 
         Vertx vertx = Vertx.vertx();
-        final LocalMap<Object, Object> serverMap = vertx.sharedData().getLocalMap("server");
-        serverMap.put("event-store", eventStoreTestConfigJson.encode());
+        vertx.sharedData().<String, String>getLocalAsyncMap("server")
+                .compose(serverMap -> serverMap.put("event-store", eventStoreTestConfigJson.encode()))
+                .onComplete(context.asyncAssertSuccess());
         this.vertx = vertx;
         vertx.eventBus().consumer("event.blacklist", ar -> {
             ar.reply(new JsonArray());
@@ -124,6 +126,21 @@ public class PostgresqlEventStoreTest {
                 context.fail(ar.cause());
             }
         });
+    }
+
+    @Test
+    public void testInsertCreateEventWithResourceId(TestContext context) {
+        final Async async = context.async();
+        final PostgresqlEventStoreFactory postgresqlEventStoreFactory = new PostgresqlEventStoreFactory();
+        postgresqlEventStoreFactory.setVertx(vertx);
+        postgresqlEventStoreFactory.getEventStore("Blog", context.asyncAssertSuccess(store -> {
+            final JsonObject event = new JsonObject().put("event-type", "CREATE").put("module", "Blog")
+                    .put("date", System.currentTimeMillis()).put("resource-type", "blog").put("resource_id", "42");
+            ((PostgresqlEventStore) store).store(event, res -> {
+                context.assertTrue(res.isRight(), res.isLeft() ? res.left().getValue() : null);
+                async.complete();
+            });
+        }));
     }
 
     @Test

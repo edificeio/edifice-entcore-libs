@@ -35,6 +35,7 @@ import io.vertx.pgclient.PgConnectOptions;
 import io.vertx.pgclient.PgPool;
 import io.vertx.sqlclient.PoolOptions;
 import io.vertx.sqlclient.Row;
+import org.entcore.common.events.EventHelper;
 import org.entcore.common.sql.Sql;
 import org.entcore.common.validation.ValidationException;
 
